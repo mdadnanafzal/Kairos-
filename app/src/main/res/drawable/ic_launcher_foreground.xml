@@ -1,0 +1,42 @@
+<!-- The icon: the app's ring as a clock, with a K made of clock hands.
+     Everything stays inside the middle 66dp, which is visible in every icon shape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- The full circle behind the ring -->
+    <path
+        android:pathData="M54,29a25,25 0,1 1,0 50a25,25 0,1 1,0 -50z"
+        android:strokeWidth="6"
+        android:strokeColor="#2C3048" />
+    <!-- Three quarters of the ring, violet to coral. Such a gradient starts at 3 o'clock,
+         so the group is turned to make it start at the top. -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-101.46">
+        <path
+            android:pathData="M78.502,58.967A25,25 0,1 1,58.967 29.498"
+            android:strokeWidth="6"
+            android:strokeLineCap="round">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:centerX="54"
+                    android:centerY="54"
+                    android:type="sweep">
+                    <item android:color="#8B7CF6" android:offset="0" />
+                    <item android:color="#FF7A6B" android:offset="0.8" />
+                    <item android:color="#FF7A6B" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+    <path
+        android:pathData="M47.5,42.5L47.5,65.5M61,42.5L48.5,54.5L61,65.5"
+        android:strokeWidth="5"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

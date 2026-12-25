@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Kairos</string>
+    <!-- Shown on Android's Accessibility settings page -->
+    <string name="limit_watcher_summary">Blocks apps at your daily limit and reminds you to take breaks</string>
+    <string name="limit_watcher_description">Kairos uses this to see which app is open, and to cover it with a \"Time\'s up\" screen when you reach a daily limit you set. It also warns you about your daily limit, reminds you to take a break after 20 minutes of social apps, and keeps the Kairos widget up to date. It cannot read what is on your screen or what you type. Nothing leaves your phone.</string>
+    <!-- Shown in the home screen's widget list -->
+    <string name="widget_name">Screen time today</string>
+    <string name="widget_description">Today\'s screen time compared with your usual use</string>
+</resources>
