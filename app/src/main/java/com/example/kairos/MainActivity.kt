@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -93,80 +94,72 @@ fun KairosApp(
         askIfNeeded(minutes)
     }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        bottomBar = {
-            // No bottom bar until there's something to show
-            if (state.hasAccess) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                    Tab.entries.forEach { tab ->
-                        NavigationBarItem(
-                            selected = tab == selectedTab,
-                            onClick = { selectedTab = tab },
-                            icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                            label = { Text(tab.label, fontWeight = FontWeight.SemiBold) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                            )
-                        )
-                    }
+    AuroraBackground {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent, // the glow behind shows through
+            contentColor = MaterialTheme.colorScheme.onBackground,
+            bottomBar = {
+                // No tabs until there's something to show
+                if (state.hasAccess) TabPill(selectedTab, onSelect = { selectedTab = it })
+            }
+        ) { innerPadding ->
+            // The lists run on behind the floating tabs, so they get that space inside instead
+            val bottomSpace = innerPadding.calculateBottomPadding()
+            val modifier = Modifier.padding(top = innerPadding.calculateTopPadding())
+            // Average of the last (up to) 7 saved days (newest come first), to suggest a daily limit
+            val weekAverageMs = state.history.take(7).map { it.totalMs }
+                .takeIf { it.isNotEmpty() }?.average()?.toLong()
+            when {
+                state.loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
                 }
+                !state.hasAccess -> PermissionPrompt(modifier.padding(bottom = bottomSpace)) {
+                    context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                }
+                selectedTab == Tab.TODAY ->
+                    TodayScreen(
+                        apps = state.todayApps,
+                        limits = state.limits,
+                        usualByNowMs = state.usualByNowMs,
+                        dailyLimit = state.dailyLimit,
+                        averageMs = weekAverageMs,
+                        onSetDailyLimit = setDailyLimit,
+                        onSetCategory = onSetCategory,
+                        onSetLimit = { packageName, minutes ->
+                            onSetLimit(packageName, minutes)
+                            askIfNeeded(minutes)
+                        },
+                        canNotify = state.canNotify,
+                        showBatteryTip = state.showBatteryTip,
+                        onSnoozeBatteryTip = onSnoozeBatteryTip,
+                        showWatcherTip = state.showWatcherTip,
+                        watcherWasOn = state.watcherWasOn,
+                        onSnoozeWatcherTip = onSnoozeWatcherTip,
+                        onOpenNotificationSettings = {
+                            openSettingsPage(
+                                context,
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            )
+                        },
+                        modifier = modifier,
+                        bottomSpace = bottomSpace
+                    )
+                selectedTab == Tab.ANALYTICS ->
+                    AnalyticsScreen(
+                        history = state.history,
+                        todayTotalMs = state.todayApps.sumOf { it.timeMs },
+                        dailyLimit = state.dailyLimit,
+                        averageMs = weekAverageMs,
+                        onSetDailyLimit = setDailyLimit,
+                        weekCategories = state.weekCategories,
+                        monthCategories = state.monthCategories,
+                        saveFailed = state.historySaveFailed,
+                        modifier = modifier,
+                        bottomSpace = bottomSpace
+                    )
             }
-        }
-    ) { innerPadding ->
-        val modifier = Modifier.padding(innerPadding)
-        // Average of the last (up to) 7 saved days (newest come first), to suggest a daily limit
-        val weekAverageMs = state.history.take(7).map { it.totalMs }
-            .takeIf { it.isNotEmpty() }?.average()?.toLong()
-        when {
-            state.loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-            !state.hasAccess -> PermissionPrompt(modifier) {
-                context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-            }
-            selectedTab == Tab.TODAY ->
-                TodayScreen(
-                    apps = state.todayApps,
-                    limits = state.limits,
-                    usualByNowMs = state.usualByNowMs,
-                    dailyLimit = state.dailyLimit,
-                    averageMs = weekAverageMs,
-                    onSetDailyLimit = setDailyLimit,
-                    onSetCategory = onSetCategory,
-                    onSetLimit = { packageName, minutes ->
-                        onSetLimit(packageName, minutes)
-                        askIfNeeded(minutes)
-                    },
-                    canNotify = state.canNotify,
-                    showBatteryTip = state.showBatteryTip,
-                    onSnoozeBatteryTip = onSnoozeBatteryTip,
-                    showWatcherTip = state.showWatcherTip,
-                    watcherWasOn = state.watcherWasOn,
-                    onSnoozeWatcherTip = onSnoozeWatcherTip,
-                    onOpenNotificationSettings = {
-                        openSettingsPage(
-                            context,
-                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                        )
-                    },
-                    modifier = modifier
-                )
-            selectedTab == Tab.ANALYTICS ->
-                AnalyticsScreen(
-                    history = state.history,
-                    todayTotalMs = state.todayApps.sumOf { it.timeMs },
-                    dailyLimit = state.dailyLimit,
-                    averageMs = weekAverageMs,
-                    onSetDailyLimit = setDailyLimit,
-                    weekCategories = state.weekCategories,
-                    monthCategories = state.monthCategories,
-                    saveFailed = state.historySaveFailed,
-                    modifier = modifier
-                )
         }
     }
 }

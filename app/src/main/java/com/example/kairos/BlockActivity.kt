@@ -9,7 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -109,69 +108,70 @@ private fun BlockActivity.BlockScreen(
     }
     val name = info?.let { packageManager.getApplicationLabel(it).toString() } ?: app
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding()
-            .padding(28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    AuroraBackground {
         Column(
             Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()), // small or sideways screens
-            verticalArrangement = Arrangement.Center,
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // A full ring around the app's icon: the day's time is used up
-            ProgressRing(fraction = 1f, size = 180.dp, strokeWidth = 14.dp) {
-                if (info != null) {
-                    Image(
-                        packageManager.getApplicationIcon(info).toBitmap(192, 192).asImageBitmap(),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(76.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                    )
+            Column(
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()), // small or sideways screens
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // A full ring around the app's icon: the day's time is used up
+                ProgressRing(fraction = 1f, size = 180.dp, strokeWidth = 14.dp) {
+                    if (info != null) {
+                        Image(
+                            packageManager.getApplicationIcon(info).toBitmap(192, 192).asImageBitmap(),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(76.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                        )
+                    }
                 }
+                Spacer(Modifier.height(32.dp))
+                Text(
+                    "Time's up for today",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "You've used $name for ${formatLimit((usedMs / 60_000).toInt())} today. " +
+                        "Your limit is ${formatLimit(limitMinutes)}.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = onGlowColor,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (extraTaken) "Your ${ExtraTime.MINUTES} extra minutes are used up too. It opens again after midnight."
+                    else "It opens again after midnight.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = onGlowColor,
+                    textAlign = TextAlign.Center
+                )
             }
-            Spacer(Modifier.height(32.dp))
-            Text(
-                "Time's up for today",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "You've used $name for ${formatLimit((usedMs / 60_000).toInt())} today. " +
-                    "Your limit is ${formatLimit(limitMinutes)}.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                if (extraTaken) "Your ${ExtraTime.MINUTES} extra minutes are used up too. It opens again after midnight."
-                else "It opens again after midnight.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-        }
-        Button(
-            onClick = onGoHome,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-        ) {
-            Text("Go to home screen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        }
-        if (!extraTaken) {
-            TextButton(onClick = onMoreTime, modifier = Modifier.fillMaxWidth()) {
-                Text("${ExtraTime.MINUTES} more minutes (once a day)")
+            Button(
+                onClick = onGoHome,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+            ) {
+                Text("Go to home screen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            if (!extraTaken) {
+                TextButton(onClick = onMoreTime, modifier = Modifier.fillMaxWidth()) {
+                    Text("${ExtraTime.MINUTES} more minutes (once a day)")
+                }
             }
         }
     }

@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.kairos.ui.theme.StatusColors
 import com.example.kairos.ui.theme.Violet
@@ -47,7 +48,8 @@ fun AnalyticsScreen(
     weekCategories: List<CategoryUsage>,
     monthCategories: List<CategoryUsage>,
     saveFailed: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bottomSpace: Dp = 0.dp // room for the floating tab bar
 ) {
     val average = if (history.isEmpty()) 0L else history.sumOf { it.totalMs } / history.size
     val yardstick = if (dailyLimit != null) Yardstick(dailyLimit * 60_000L, "limit") else Yardstick(average, "avg")
@@ -69,8 +71,8 @@ fun AnalyticsScreen(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        modifier = modifier.fillMaxSize().fadingEdges(bottomSpace),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 16.dp + bottomSpace),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -78,7 +80,7 @@ fun AnalyticsScreen(
                 Text(
                     if (history.size == 1) "Your last day" else "Your last ${history.size} days",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = onGlowColor
                 )
                 Text(
                     "Analytics",
@@ -130,7 +132,7 @@ private fun RangeToggle(selected: Range, onChange: (Range) -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(glassColor)
             .padding(4.dp)
     ) {
         Range.entries.forEach { r ->
@@ -140,8 +142,7 @@ private fun RangeToggle(selected: Range, onChange: (Range) -> Unit) {
                     .weight(1f)
                     .clip(RoundedCornerShape(50))
                     .background(
-                        if (isSel) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-                        else Color.Transparent
+                        if (isSel) MaterialTheme.colorScheme.onSurface else Color.Transparent
                     )
                     .clickable { onChange(r) }
                     .padding(vertical = 10.dp),
@@ -151,8 +152,8 @@ private fun RangeToggle(selected: Range, onChange: (Range) -> Unit) {
                     r.label,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = if (isSel) FontWeight.ExtraBold else FontWeight.Medium,
-                    color = if (isSel) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (isSel) MaterialTheme.colorScheme.background
+                    else onGlowColor
                 )
             }
         }

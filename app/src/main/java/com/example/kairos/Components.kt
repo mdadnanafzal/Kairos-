@@ -31,13 +31,15 @@ import com.example.kairos.ui.theme.Coral
 import com.example.kairos.ui.theme.StatusColors
 import com.example.kairos.ui.theme.Violet
 
-/** A rounded card: the basic "box" most things on screen sit in. */
+/** A rounded glass card: the basic "box" most things on screen sit in. */
 @Composable
 fun KairosCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer
+        shape = RoundedCornerShape(26.dp),
+        color = glassColor,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = glassBorder
     ) {
         Column(Modifier.padding(16.dp), content = content)
     }
@@ -51,7 +53,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
         modifier = modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp),
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = onGlowColor,
         letterSpacing = MaterialTheme.typography.labelMedium.letterSpacing * 1.5f
     )
 }
@@ -153,7 +155,8 @@ fun Pill(arrow: String?, text: String, color: Color, modifier: Modifier = Modifi
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(color.copy(alpha = 0.15f))
+            .background(glassColor) // keeps the words readable on the glowing background
+            .background(color.copy(alpha = 0.18f))
             .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -200,8 +203,7 @@ fun StatCard(value: String, label: String, modifier: Modifier = Modifier) {
         Text(
             label,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

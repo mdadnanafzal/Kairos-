@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.*
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
@@ -24,7 +25,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.example.kairos.ui.theme.Coral
 import com.example.kairos.ui.theme.StatusColors
 import com.example.kairos.ui.theme.Violet
@@ -32,7 +36,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /**
- * The "Today" tab: a greeting, a ring for your daily limit (or your usual use),
+ * The "Today" tab: a greeting, today's total as a big number,
  * a few quick stats, and every app used today as a card.
  */
 @Composable
@@ -52,7 +56,8 @@ fun TodayScreen(
     showWatcherTip: Boolean,
     watcherWasOn: Boolean,
     onSnoozeWatcherTip: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bottomSpace: Dp = 0.dp // room for the floating tab bar
 ) {
     // The app whose settings are open (null = the panel is closed)
     var editing by remember { mutableStateOf<AppUsage?>(null) }
@@ -116,8 +121,8 @@ fun TodayScreen(
     val longest = apps.maxOfOrNull { it.timeMs } ?: 1L
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        modifier = modifier.fillMaxSize().fadingEdges(bottomSpace),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 16.dp + bottomSpace),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { Greeting() }
@@ -152,15 +157,19 @@ fun TodayScreen(
                 )
             }
         }
-        item { TodayRingCard(total, usualByNowMs, dailyLimit, onEditLimit = { editingDailyLimit = true }) }
+        item { TodayHero(total, usualByNowMs, dailyLimit, onEditLimit = { editingDailyLimit = true }) }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StatCard("$opens", "opens", Modifier.weight(1f))
-                StatCard("${apps.size}", "apps used", Modifier.weight(1f))
+            // All three as tall as the tallest, for when large text needs a second line
+            Row(
+                Modifier.height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                StatCard("$opens", "opens", Modifier.weight(1f).fillMaxHeight())
+                StatCard("${apps.size}", "apps used", Modifier.weight(1f).fillMaxHeight())
                 StatCard(
                     if (opens > 0) formatDuration(total / opens) else "–",
                     "per open",
-                    Modifier.weight(1f)
+                    Modifier.weight(1f).fillMaxHeight()
                 )
             }
         }
@@ -182,7 +191,7 @@ fun TodayScreen(
                     "Tap an app to set a daily limit or change its category",
                     modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = onGlowColor
                 )
             }
         }
@@ -222,7 +231,7 @@ private fun Greeting() {
         Text(
             now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = onGlowColor
         )
         Text(
             greeting,
@@ -262,72 +271,68 @@ private fun NoticeCard(
 }
 
 /**
- * The big ring: today against your daily limit, or without one, against your usual use at
- * this time of day. Emptier is better.
+ * Today's total as one big number, right on the glowing background. Below it: where you stand
+ * against your daily limit, or without one, against your usual use at this time of day.
  */
 @Composable
-private fun TodayRingCard(total: Long, usualByNowMs: Long?, dailyLimit: Int?, onEditLimit: () -> Unit) {
+private fun TodayHero(total: Long, usualByNowMs: Long?, dailyLimit: Int?, onEditLimit: () -> Unit) {
     val comparison = usualByNowMs?.let { UsualComparison(total, it) }
     val limit = dailyLimit?.let { DailyLimitStatus(total, it) }
-    val isOver = limit?.reached ?: (comparison?.above == true)
-    KairosCard(Modifier.fillMaxWidth()) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            ProgressRing(
-                fraction = limit?.fraction ?: comparison?.fraction ?: 0f,
-                color = if (isOver) StatusColors.over else MaterialTheme.colorScheme.primary
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        formatDuration(total),
-                        style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Text(
-                        "screen time today",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            if (limit != null) {
-                Pill(
-                    limit.arrow, limit.text,
-                    if (limit.reached || limit.near) StatusColors.over else MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(6.dp))
-            } else if (comparison != null) {
-                Pill(
-                    comparison.arrow, comparison.text,
-                    when {
-                        comparison.above -> StatusColors.over
-                        comparison.below -> StatusColors.good
-                        else -> MaterialTheme.colorScheme.primary
-                    }
-                )
-                Spacer(Modifier.height(6.dp))
-            }
-            Text(
-                when {
-                    comparison == null -> "After a few days, Kairos compares today with your usual use."
-                    limit != null -> "${comparison.arrow} ${comparison.text}"
-                    else -> "Compared with this time of day in the last week"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+    val primary = MaterialTheme.colorScheme.primary
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 28.dp, bottom = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            formatDuration(total),
+            style = MaterialTheme.typography.displayLarge.copy(
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.05).em,
+                lineHeight = 1.05.em
+            ),
+            maxLines = 1,
+            // As big as fits, up to 88sp: "12h 45m" or a large system font needs more room
+            autoSize = TextAutoSize.StepBased(minFontSize = 40.sp, maxFontSize = 88.sp)
+        )
+        Text("screen time today", style = MaterialTheme.typography.bodyLarge)
+        Spacer(Modifier.height(18.dp))
+        if (limit != null) {
+            Pill(limit.arrow, limit.text, if (limit.reached || limit.near) StatusColors.over else primary)
+            Spacer(Modifier.height(14.dp))
+            GradientBar(
+                fraction = limit.fraction,
+                modifier = Modifier.fillMaxWidth(0.7f),
+                brush = SolidColor(if (limit.reached) StatusColors.over else primary)
             )
-            TextButton(onClick = onEditLimit) {
-                Text(
-                    if (limit == null) "Set a daily limit" else "Change daily limit",
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            Spacer(Modifier.height(12.dp))
+        } else if (comparison != null) {
+            Pill(
+                comparison.arrow, comparison.text,
+                if (comparison.above) StatusColors.over else if (comparison.below) StatusColors.good else primary
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        Text(
+            when {
+                comparison == null -> "After a few days, Kairos compares today with your usual use."
+                limit != null -> "${comparison.arrow} ${comparison.text}"
+                else -> "Compared with this time of day in the last week"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(14.dp))
+        OutlinedButton(
+            onClick = onEditLimit,
+            border = glassBorder,
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = glassColor,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            )
+        ) {
+            Text(if (limit == null) "Set a daily limit" else "Change daily limit", fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -389,7 +394,7 @@ private fun AppCard(
     KairosCard(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(26.dp))
             .clickable(onClick = onClick)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
