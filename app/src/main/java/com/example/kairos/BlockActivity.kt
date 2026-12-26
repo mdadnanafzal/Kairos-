@@ -108,7 +108,7 @@ private fun BlockActivity.BlockScreen(
     }
     val name = info?.let { packageManager.getApplicationLabel(it).toString() } ?: app
 
-    AuroraBackground {
+    AuroraBackground(warmth = 1f) {
         Column(
             Modifier
                 .fillMaxSize()

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The start animation in dark mode -->
+    <color name="splash_background">@color/kairos_background_dark</color>
+    <color name="splash_track">#FF2C3048</color>
+    <color name="splash_letter">#FFFFFFFF</color>
+</resources>

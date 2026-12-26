@@ -11,6 +11,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -24,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import com.example.kairos.ui.theme.KairosTheme
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
 
@@ -31,6 +35,8 @@ class MainActivity : ComponentActivity() {
     private val viewModel: KairosViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Must come before super.onCreate: from here on Android shows the icon
+        val start = StartAnimation(this, isRestart = savedInstanceState != null) { viewModel.state.loading }
         super.onCreate(savedInstanceState)
         // Make sure the background history save is scheduled (does nothing if it already is)
         HistoryWorker.schedule(this)
@@ -40,6 +46,7 @@ class MainActivity : ComponentActivity() {
             KairosTheme {
                 KairosApp(
                     viewModel.state,
+                    start,
                     onSetCategory = viewModel::setCategory,
                     onSetLimit = viewModel::setLimit,
                     onSetDailyLimit = viewModel::setDailyLimit,
@@ -67,6 +74,7 @@ enum class Tab(val label: String, @param:DrawableRes val icon: Int) {
 @Composable
 fun KairosApp(
     state: KairosState,
+    start: StartAnimation,
     onSetCategory: (String, Category?) -> Unit,
     onSetLimit: (String, Int?) -> Unit,
     onSetDailyLimit: (Int?) -> Unit,
@@ -94,7 +102,21 @@ fun KairosApp(
         askIfNeeded(minutes)
     }
 
-    AuroraBackground {
+    // The entrance after the start animation, from 0 to 1: the glow comes up and the number counts
+    val entrance = remember { Animatable(if (start.finished) 1f else 0f) }
+    LaunchedEffect(start.finished) {
+        if (start.finished) entrance.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
+    }
+    // Safety net: never leave the numbers at 0 if Android didn't show the icon
+    LaunchedEffect(Unit) {
+        delay(3_000)
+        start.finishAnyway()
+    }
+
+    val warmth = if (state.loading || !state.hasAccess) NEUTRAL_WARMTH
+    else dayWarmth(state.todayApps.sumOf { it.timeMs }, state.dailyLimit, state.usualByNowMs)
+
+    AuroraBackground(warmth, brightness = { entrance.value }) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent, // the glow behind shows through
@@ -136,6 +158,7 @@ fun KairosApp(
                         showWatcherTip = state.showWatcherTip,
                         watcherWasOn = state.watcherWasOn,
                         onSnoozeWatcherTip = onSnoozeWatcherTip,
+                        entrance = { entrance.value },
                         onOpenNotificationSettings = {
                             openSettingsPage(
                                 context,

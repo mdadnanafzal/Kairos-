@@ -1,5 +1,10 @@
 package com.example.kairos
 
+import android.animation.ValueAnimator
+import android.os.PowerManager
+import android.os.SystemClock
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -12,6 +17,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,37 +30,92 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.sin
 
 // The "Aurora" look: a soft glow behind every screen, with see-through "glass" cards on top.
 
-private val GlowViolet = Color(0xFF6A4DFF)
-private val GlowCoral = Color(0xFFFF6A5C)
+// The two lights, each from calm to warm (see dayWarmth). Text contrast was checked on all of them.
+private val LeftGlow = listOf(Color(0xFF4A5CFF), Color(0xFF6A4DFF), Color(0xFF8A48E8))
+private val RightGlow = listOf(Color(0xFF17A08C), Color(0xFFB0509E), Color(0xFFFF6A5C))
 
-/** Fills the screen with the glowing background and draws [content] on top. */
+/** The color at [warmth] (0..1) on a scale of three colors. */
+private fun List<Color>.at(warmth: Float): Color =
+    if (warmth < 0.5f) lerp(this[0], this[1], warmth * 2) else lerp(this[1], this[2], warmth * 2 - 1)
+
+/**
+ * Fills the screen with the slowly drifting glow and draws [content] on top.
+ * [warmth] sets the colors (0 = calm, 1 = warm), [brightness] fades the glow in at the start.
+ */
 @Composable
-fun AuroraBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+fun AuroraBackground(
+    warmth: Float,
+    modifier: Modifier = Modifier,
+    brightness: () -> Float = { 1f },
+    content: @Composable BoxScope.() -> Unit
+) {
     val base = MaterialTheme.colorScheme.background
     val strength = if (isSystemInDarkTheme()) 1f else 0.45f // pastel in light mode
+    val shownWarmth by animateFloatAsState(warmth, tween(1500), label = "warmth")
+    val seconds by driftSeconds()
     Box(
         modifier
             .fillMaxSize()
             .drawBehind {
                 drawRect(base)
-                glow(GlowViolet, 0.7f * strength, Offset(size.width * 0.15f, size.height * 0.2f), size.width * 0.85f)
-                glow(GlowCoral, 0.5f * strength, Offset(size.width * 1.02f, size.height * 0.38f), size.width * 0.7f)
+                val light = strength * brightness()
+                // Each light swings on its own rhythm, so the pattern never visibly repeats
+                fun swing(period: Float) = sin(seconds * 2 * PI / period).toFloat()
+                glow(
+                    LeftGlow.at(shownWarmth), 0.7f * light,
+                    Offset(size.width * (0.17f + 0.13f * swing(23f)), size.height * (0.2f + 0.05f * swing(31f))),
+                    size.width * (0.85f + 0.06f * swing(17f))
+                )
+                glow(
+                    RightGlow.at(shownWarmth), 0.5f * light,
+                    Offset(size.width * (0.98f - 0.13f * swing(29f)), size.height * (0.38f + 0.06f * swing(19f))),
+                    size.width * (0.7f + 0.06f * swing(27f))
+                )
             },
         content = content
     )
 }
 
+/**
+ * The clock behind the drifting glow, in seconds. It ticks 20 times a second: plenty for something
+ * this slow and soft, and easier on the battery than the screen's full 120. It only runs while the
+ * app is on screen, and stands still if animations are off or the phone is saving power.
+ */
+@Composable
+private fun driftSeconds(): State<Double> {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    return produceState(0.0, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val power = context.getSystemService(PowerManager::class.java)
+            while (ValueAnimator.areAnimatorsEnabled() && !power.isPowerSaveMode) {
+                value = SystemClock.uptimeMillis() / 1000.0
+                delay(50)
+            }
+        }
+    }
+}
+
 /** One soft round light: strongest in the middle, gone at [radius]. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.glow(
+private fun DrawScope.glow(
     color: Color, alpha: Float, center: Offset, radius: Float
 ) = drawRect(
     Brush.radialGradient(
@@ -70,7 +133,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.glow(
  */
 val glassColor: Color
     @Composable get() = MaterialTheme.colorScheme.surfaceContainer.copy(
-        alpha = if (isSystemInDarkTheme()) 0.62f else 0.72f
+        alpha = if (isSystemInDarkTheme()) 0.62f else 0.78f
     )
 
 /** For small text right on the glow, where the usual grey is hard to read. */

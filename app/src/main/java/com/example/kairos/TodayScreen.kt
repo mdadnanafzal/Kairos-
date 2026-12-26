@@ -56,6 +56,7 @@ fun TodayScreen(
     showWatcherTip: Boolean,
     watcherWasOn: Boolean,
     onSnoozeWatcherTip: () -> Unit,
+    entrance: () -> Float, // 0 to 1 while the app comes in: the big number counts up with it
     modifier: Modifier = Modifier,
     bottomSpace: Dp = 0.dp // room for the floating tab bar
 ) {
@@ -157,7 +158,7 @@ fun TodayScreen(
                 )
             }
         }
-        item { TodayHero(total, usualByNowMs, dailyLimit, onEditLimit = { editingDailyLimit = true }) }
+        item { TodayHero(total, entrance, usualByNowMs, dailyLimit, onEditLimit = { editingDailyLimit = true }) }
         item {
             // All three as tall as the tallest, for when large text needs a second line
             Row(
@@ -275,7 +276,7 @@ private fun NoticeCard(
  * against your daily limit, or without one, against your usual use at this time of day.
  */
 @Composable
-private fun TodayHero(total: Long, usualByNowMs: Long?, dailyLimit: Int?, onEditLimit: () -> Unit) {
+private fun TodayHero(total: Long, entrance: () -> Float, usualByNowMs: Long?, dailyLimit: Int?, onEditLimit: () -> Unit) {
     val comparison = usualByNowMs?.let { UsualComparison(total, it) }
     val limit = dailyLimit?.let { DailyLimitStatus(total, it) }
     val primary = MaterialTheme.colorScheme.primary
@@ -286,7 +287,7 @@ private fun TodayHero(total: Long, usualByNowMs: Long?, dailyLimit: Int?, onEdit
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            formatDuration(total),
+            formatDuration((total * entrance()).toLong()),
             style = MaterialTheme.typography.displayLarge.copy(
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-0.05).em,

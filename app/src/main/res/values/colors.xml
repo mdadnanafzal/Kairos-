@@ -10,4 +10,8 @@
     <!-- Kairos window backgrounds (match the Compose theme) -->
     <color name="kairos_background_light">#FFF5F5FA</color>
     <color name="kairos_background_dark">#FF0D0E15</color>
+    <!-- The start animation in light mode -->
+    <color name="splash_background">@color/kairos_background_light</color>
+    <color name="splash_track">#FFDCDDEA</color>
+    <color name="splash_letter">#FF151622</color>
 </resources>

@@ -13,6 +13,13 @@
         <item name="android:statusBarColor">?attr/colorPrimaryVariant</item>
         <item name="android:windowBackground">@color/kairos_background_light</item>
     </style>
+    <!-- Only for the main page: the icon that draws itself while the app starts -->
+    <style name="Theme.Kairos.Start" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_animated</item>
+        <item name="windowSplashScreenAnimationDuration">800</item>
+        <item name="postSplashScreenTheme">@style/Theme.Kairos</item>
+    </style>
     <!-- See-through page with the wallpaper behind it, for the widget's settings -->
     <style name="Theme.Kairos.Wallpaper" parent="Theme.Kairos">
         <item name="android:windowShowWallpaper">true</item>
