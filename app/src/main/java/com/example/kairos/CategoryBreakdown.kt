@@ -31,7 +31,7 @@ fun CategoryBreakdown(categories: List<CategoryUsage>, modifier: Modifier = Modi
         Row(
             Modifier
                 .fillMaxWidth(shown.coerceAtLeast(0.01f))
-                .height(14.dp)
+                .height(10.dp)
                 .clip(RoundedCornerShape(50)),
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
@@ -56,7 +56,7 @@ fun CategoryBreakdown(categories: List<CategoryUsage>, modifier: Modifier = Modi
             ) {
                 Box(
                     Modifier
-                        .size(10.dp)
+                        .size(8.dp)
                         .clip(CircleShape)
                         .background(c.category.color)
                 )
@@ -68,18 +68,14 @@ fun CategoryBreakdown(categories: List<CategoryUsage>, modifier: Modifier = Modi
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    "${(c.timeMs * 100 / total)}%",
+                    if (c.timeMs * 100 < total) "<1%" else "${c.timeMs * 100 / total}%",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.width(16.dp))
-                Text(
-                    formatDuration(c.timeMs),
-                    modifier = Modifier.widthIn(min = 64.dp),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.End
-                )
+                Box(Modifier.widthIn(min = 64.dp), contentAlignment = Alignment.CenterEnd) {
+                    DurationText(c.timeMs, MaterialTheme.typography.bodyLarge)
+                }
             }
         }
     }

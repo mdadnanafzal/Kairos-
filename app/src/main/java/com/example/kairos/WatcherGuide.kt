@@ -90,7 +90,7 @@ fun WatcherGuideSheet(onAgree: () -> Unit, onNotNow: () -> Unit, onDismiss: () -
             Text(
                 "Block apps when time is up",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(8.dp))
             Paragraph(
@@ -113,9 +113,7 @@ fun WatcherGuideSheet(onAgree: () -> Unit, onNotNow: () -> Unit, onDismiss: () -
             GuideStep(2, "Tap \"Installed apps\" (on some phones \"Downloaded apps\"), then \"Kairos\"")
             GuideStep(3, "Turn it on and allow it")
             Spacer(Modifier.height(12.dp))
-            Button(onClick = onAgree, modifier = Modifier.fillMaxWidth()) {
-                Text("Agree and open settings", fontWeight = FontWeight.Bold)
-            }
+            KairosButton("Agree and open settings", onAgree)
             TextButton(onClick = onNotNow, modifier = Modifier.fillMaxWidth()) { Text("Not now") }
         }
     }

@@ -1,11 +1,7 @@
 package com.example.kairos
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -15,14 +11,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.kairos.ui.theme.StatusColors
-import com.example.kairos.ui.theme.Violet
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -34,8 +27,8 @@ enum class Range(val label: String, val days: Int) {
 
 /**
  * The "Analytics" tab. A Week / Month switch at the top controls the chart, the
- * category breakdown and the trend. Below: your daily average, best and heaviest
- * days, and one card per saved day. Teal = below your daily limit (or your average, if
+ * category breakdown, the trend and the list of days. Your average, lightest and heaviest day
+ * are over everything saved. Teal = below your daily limit (or your average, if
  * there's no limit), coral = above.
  */
 @Composable
@@ -53,7 +46,6 @@ fun AnalyticsScreen(
 ) {
     val average = if (history.isEmpty()) 0L else history.sumOf { it.totalMs } / history.size
     val yardstick = if (dailyLimit != null) Yardstick(dailyLimit * 60_000L, "limit") else Yardstick(average, "avg")
-    val heaviest = history.maxOfOrNull { it.totalMs } ?: 1L
     // rememberSaveable keeps the choice when switching tabs or rotating the phone
     var range by rememberSaveable { mutableStateOf(Range.WEEK) }
 
@@ -85,7 +77,7 @@ fun AnalyticsScreen(
                 Text(
                     "Analytics",
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
@@ -109,17 +101,27 @@ fun AnalyticsScreen(
         } else {
             item { RangeToggle(range, onChange = { range = it }) }
             item { UsageBarChart(lastDays(history, todayTotalMs, range.days), yardstick) }
-            item { LimitCard(history, todayTotalMs, dailyLimit, range, onEdit = { editingLimit = true }) }
+            item { LimitCard(history, dailyLimit, range, onEdit = { editingLimit = true }) }
             item { TrendCard(history, range) }
             val categories = if (range == Range.WEEK) weekCategories else monthCategories
             if (categories.isNotEmpty()) {
-                item { SectionTitle("Where your time goes · last ${range.days} days") }
+                item { SectionTitle("Where your time goes") }
                 item { CategoryBreakdown(categories) }
             }
+            item { SectionTitle("All saved days") }
             item { AverageCard(history, average) }
-            item { SectionTitle("Day by day") }
-            items(history, key = { it.day }) { day ->
-                DayCard(day, yardstick, fraction = day.totalMs.toFloat() / heaviest)
+            val firstDay = LocalDate.now().minusDays(range.days.toLong()).toString()
+            val days = history.filter { it.day >= firstDay } // "yyyy-MM-dd" text sorts like dates
+            if (days.isNotEmpty()) {
+                item { SectionTitle("Day by day") }
+                item {
+                    Panel {
+                        days.forEachIndexed { i, day ->
+                            if (i > 0) RowDivider()
+                            DayRow(day, yardstick)
+                        }
+                    }
+                }
             }
         }
     }
@@ -128,42 +130,20 @@ fun AnalyticsScreen(
 /** A two-option switch: Week | Month. */
 @Composable
 private fun RangeToggle(selected: Range, onChange: (Range) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(50))
-            .background(glassColor)
-            .padding(4.dp)
-    ) {
-        Range.entries.forEach { r ->
-            val isSel = r == selected
-            Box(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(50))
-                    .background(
-                        if (isSel) MaterialTheme.colorScheme.onSurface else Color.Transparent
-                    )
-                    .clickable { onChange(r) }
-                    .padding(vertical = 10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    r.label,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (isSel) FontWeight.ExtraBold else FontWeight.Medium,
-                    color = if (isSel) MaterialTheme.colorScheme.background
-                    else onGlowColor
-                )
-            }
-        }
+    Panel {
+        SlidingSwitch(
+            labels = Range.entries.map { it.label },
+            selected = selected.ordinal,
+            onSelect = { onChange(Range.entries[it]) },
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
 /** How often you stayed under your daily limit, or a button to set one. */
 @Composable
 private fun LimitCard(
-    history: List<DaySummary>, todayTotalMs: Long, dailyLimit: Int?, range: Range, onEdit: () -> Unit
+    history: List<DaySummary>, dailyLimit: Int?, range: Range, onEdit: () -> Unit
 ) {
     KairosCard(Modifier.fillMaxWidth()) {
         if (dailyLimit == null) {
@@ -177,39 +157,32 @@ private fun LimitCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            TextButton(onClick = onEdit, modifier = Modifier.align(Alignment.End)) {
-                Text("Set a daily limit", fontWeight = FontWeight.Bold)
-            }
+            Spacer(Modifier.height(14.dp))
+            QuietButton("Set a daily limit", onEdit)
             return@KairosCard
         }
         val (kept, total) = daysWithinLimit(history, dailyLimit, range.days, LocalDate.now())
-        Text(
-            "You stayed within your limit on",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            if (total == 0) "No finished days yet" else "$kept of $total ${if (total == 1) "day" else "days"}",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.ExtraBold
-        )
-        Spacer(Modifier.height(4.dp))
-        // Past days are judged by today's limit: Kairos doesn't keep old limits
-        Text(
-            "Going by your current limit of ${formatLimit(dailyLimit)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            val today = DailyLimitStatus(todayTotalMs, dailyLimit)
-            Text(
-                "Today: ${listOfNotNull(today.arrow, today.text).joinToString(" ")}",
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            TextButton(onClick = onEdit) { Text("Change", fontWeight = FontWeight.Bold) }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "Within your limit",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    if (total == 0) "No finished days yet" else "$kept of $total ${if (total == 1) "day" else "days"}",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                // Past days are judged by today's limit: Kairos doesn't keep old limits
+                Text(
+                    "Going by your current limit of ${formatLimit(dailyLimit)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            QuietButton("Change", onEdit)
         }
     }
 }
@@ -242,30 +215,26 @@ private fun TrendCard(history: List<DaySummary>, range: Range) {
         )
         if (currentDays >= needed && previousDays >= needed && previous > 0) {
             Row(verticalAlignment = Alignment.Bottom) {
+                DurationText(current, MaterialTheme.typography.headlineMedium, Modifier.alignByBaseline())
                 Text(
-                    formatDuration(current),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Text(
-                    " / day",
-                    modifier = Modifier.padding(bottom = 4.dp),
+                    " a day",
+                    modifier = Modifier.alignByBaseline(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Text(
-                "was ${formatDuration(previous)} / day",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(4.dp))
             val diff = current - previous
             val percent = kotlin.math.abs(diff * 100 / previous)
-            if (diff <= 0) {
-                Pill("↓", "${formatDuration(-diff)} less per day (−$percent%)", StatusColors.good)
-            } else {
-                Pill("↑", "${formatDuration(diff)} more per day (+$percent%)", StatusColors.over)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusIcon(if (diff <= 0) "↓" else "↑", if (diff <= 0) StatusColors.good else StatusColors.over, 16.dp)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (diff <= 0) "${formatDuration(-diff)} less than before (−$percent%)"
+                    else "${formatDuration(diff)} more than before (+$percent%)",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium
+                )
             }
         } else {
             // Not enough history yet: show progress towards the first trend
@@ -282,7 +251,7 @@ private fun TrendCard(history: List<DaySummary>, range: Range) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(12.dp))
-            GradientBar(fraction = have.toFloat() / (2 * needed), height = 6.dp)
+            GradientBar(have.toFloat() / (2 * needed), brush = SolidColor(MaterialTheme.colorScheme.primary), height = 4.dp)
             Spacer(Modifier.height(6.dp))
             Text(
                 "$have of ${2 * needed} days",
@@ -293,86 +262,43 @@ private fun TrendCard(history: List<DaySummary>, range: Range) {
     }
 }
 
-/** Big daily average, plus your lightest and heaviest day. */
+/** Your daily average, plus your lightest and heaviest day. */
 @Composable
 private fun AverageCard(history: List<DaySummary>, average: Long) {
     val best = history.minBy { it.totalMs }
     val worst = history.maxBy { it.totalMs }
-    KairosCard(Modifier.fillMaxWidth()) {
-        Text(
-            "Daily average",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+    StatsPanel(
+        listOf(
+            Stat(formatDuration(best.totalMs), "lightest", formatDay(best.day)),
+            Stat(formatDuration(average), "average", "per day"),
+            Stat(formatDuration(worst.totalMs), "heaviest", formatDay(worst.day))
         )
-        Text(
-            formatDuration(average),
-            style = MaterialTheme.typography.displaySmall,
-            fontWeight = FontWeight.ExtraBold
-        )
-        Spacer(Modifier.height(12.dp))
-        GradientBar(fraction = 1f, height = 6.dp)
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MiniStat("Lightest day", best, "↓", StatusColors.good, Modifier.weight(1f))
-            MiniStat("Heaviest day", worst, "↑", StatusColors.over, Modifier.weight(1f))
-        }
-    }
+    )
 }
 
+/** One saved day: date, total, and how it compares with your limit or average. */
 @Composable
-private fun MiniStat(label: String, day: DaySummary, arrow: String, color: Color, modifier: Modifier) {
-    Column(modifier) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(arrow, color = color, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-            Spacer(Modifier.width(4.dp))
+private fun DayRow(day: DaySummary, yardstick: Yardstick) {
+    Row(
+        Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
             Text(
-                formatDuration(day.totalMs),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold
+                formatDay(day.day),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                "${day.opens} opens · ${day.apps} apps",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Text(formatDay(day.day), style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-/** One saved day: date, total, a bar, and how it compares with your limit or average. */
-@Composable
-private fun DayCard(day: DaySummary, yardstick: Yardstick, fraction: Float) {
-    val color = if (yardstick.isAbove(day.totalMs)) StatusColors.over else StatusColors.good
-    KairosCard(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    formatDay(day.day),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    "${day.opens} opens · ${day.apps} apps",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    formatDuration(day.totalMs),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                ComparisonText(day.totalMs, yardstick)
-            }
+        Column(horizontalAlignment = Alignment.End) {
+            DurationText(day.totalMs, MaterialTheme.typography.titleMedium)
+            ComparisonText(day.totalMs, yardstick)
         }
-        Spacer(Modifier.height(10.dp))
-        GradientBar(
-            fraction = fraction,
-            height = 6.dp,
-            brush = Brush.horizontalGradient(listOf(Violet, color))
-        )
     }
 }
 

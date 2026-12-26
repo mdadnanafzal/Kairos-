@@ -2,7 +2,6 @@ package com.example.kairos
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -16,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun AppSettingsSheet(
     app: AppUsage,
+    dayTotalMs: Long, // all apps together, for this app's share
     limitMinutes: Int?,
     onPickLimit: (Int?) -> Unit,
     onPickCategory: (Category?) -> Unit,
@@ -58,8 +59,8 @@ fun AppSettingsSheet(
                         it.asImageBitmap(),
                         contentDescription = null,
                         modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(13.dp))
                     )
                     Spacer(Modifier.width(14.dp))
                 }
@@ -67,22 +68,30 @@ fun AppSettingsSheet(
                     Text(
                         app.appName,
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "${formatDuration(app.timeMs)} today",
+                        listOfNotNull(
+                            "${formatDuration(app.timeMs)} today",
+                            if (app.opens == 1) "1 open" else "${app.opens} opens",
+                            if (dayTotalMs > 0) "${app.timeMs * 100 / dayTotalMs}% of your day" else null
+                        ).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             SectionTitle("Daily limit")
+            Spacer(Modifier.height(8.dp))
             LimitPicker(limitMinutes, onPickLimit)
             Spacer(Modifier.height(12.dp))
             SectionTitle("Category")
+            Spacer(Modifier.height(8.dp))
+            val tick = rememberTick()
             Category.entries.forEach { cat ->
                 val isSel = cat == app.category
+                val pick = { tick(); onPickCategory(if (cat == automatic) null else cat) }
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -91,13 +100,13 @@ fun AppSettingsSheet(
                             if (isSel) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                             else Color.Transparent
                         )
-                        .clickable { onPickCategory(if (cat == automatic) null else cat) }
+                        .pressable(pick)
                         .padding(horizontal = 12.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         Modifier
-                            .size(12.dp)
+                            .size(8.dp)
                             .clip(CircleShape)
                             .background(cat.color)
                     )
@@ -106,7 +115,7 @@ fun AppSettingsSheet(
                         cat.label,
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = if (isSel) FontWeight.ExtraBold else FontWeight.Medium
+                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal
                     )
                     if (cat == automatic) {
                         Text(
@@ -117,11 +126,11 @@ fun AppSettingsSheet(
                         Spacer(Modifier.width(8.dp))
                     }
                     if (isSel) {
-                        Text(
-                            "✓",
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold
+                        Icon(
+                            painterResource(R.drawable.ic_check),
+                            contentDescription = "Selected",
+                            modifier = Modifier.size(20.dp),
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
@@ -167,47 +176,49 @@ fun LimitPicker(
             Stepper("hours", hours, step = 1, max = 23) { hours = it }
             Stepper("minutes", minutes, step = 5, max = 55) { minutes = it }
         }
-        Button(
+        KairosButton(
+            if (total > 0) "Set limit to ${formatLimit(total)}" else "Choose a time",
             onClick = { onPick(total) },
-            enabled = total > 0, // a limit of 0 minutes makes no sense
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                if (total > 0) "Set limit to ${formatLimit(total)}" else "Choose a time",
-                fontWeight = FontWeight.Bold
-            )
-        }
+            enabled = total > 0 // a limit of 0 minutes makes no sense
+        )
     }
 }
 
 @Composable
 private fun LimitChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val tick = rememberTick()
+    val colors = MaterialTheme.colorScheme
     FilterChip(
         selected = selected,
-        onClick = onClick,
-        label = { Text(label, fontWeight = FontWeight.SemiBold) },
+        onClick = { tick(); onClick() },
+        label = { Text(label, Modifier.padding(vertical = 10.dp), fontWeight = FontWeight.SemiBold) },
+        shape = RoundedCornerShape(50), // round like every other button
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-            selectedLabelColor = MaterialTheme.colorScheme.onSurface
-        )
+            containerColor = colors.onSurface.copy(alpha = 0.06f),
+            labelColor = colors.onSurface,
+            selectedContainerColor = colors.primary,
+            selectedLabelColor = colors.onPrimary
+        ),
+        border = null
     )
 }
 
 /** A number with - and + buttons, kept between 0 and [max]. */
 @Composable
 private fun Stepper(label: String, value: Int, step: Int, max: Int, onChange: (Int) -> Unit) {
+    val tick = rememberTick()
     Row(verticalAlignment = Alignment.CenterVertically) {
         // The descriptions are read aloud by TalkBack, Android's screen reader
         FilledTonalIconButton(
-            onClick = { onChange(value - step) },
+            onClick = { tick(); onChange(value - step) },
             enabled = value - step >= 0,
             modifier = Modifier.semantics { contentDescription = "Fewer $label" }
-        ) { Text("−", style = MaterialTheme.typography.titleLarge) }
+        ) { Icon(painterResource(R.drawable.ic_minus), contentDescription = null, Modifier.size(20.dp)) }
         Column(Modifier.width(60.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 "$value",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.Bold
             )
             Text(
                 label,
@@ -217,9 +228,9 @@ private fun Stepper(label: String, value: Int, step: Int, max: Int, onChange: (I
             )
         }
         FilledTonalIconButton(
-            onClick = { onChange(value + step) },
+            onClick = { tick(); onChange(value + step) },
             enabled = value + step <= max,
             modifier = Modifier.semantics { contentDescription = "More $label" }
-        ) { Text("+", style = MaterialTheme.typography.titleLarge) }
+        ) { Icon(painterResource(R.drawable.ic_plus), contentDescription = null, Modifier.size(20.dp)) }
     }
 }

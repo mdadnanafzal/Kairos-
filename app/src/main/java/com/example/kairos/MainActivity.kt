@@ -23,6 +23,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -84,6 +85,7 @@ fun KairosApp(
     val context = LocalContext.current
     // rememberSaveable keeps the selected tab even when the phone is rotated
     var selectedTab by rememberSaveable { mutableStateOf(Tab.TODAY) }
+    var switchedTab by remember { mutableStateOf(false) } // no tab animation when the app opens
 
     // Shows Android's "Allow notifications?" question. We don't need the answer here:
     // closing it triggers onResume, which refreshes the state.
@@ -123,7 +125,10 @@ fun KairosApp(
             contentColor = MaterialTheme.colorScheme.onBackground,
             bottomBar = {
                 // No tabs until there's something to show
-                if (state.hasAccess) TabPill(selectedTab, onSelect = { selectedTab = it })
+                if (state.hasAccess) TabPill(selectedTab, onSelect = {
+                    switchedTab = true
+                    selectedTab = it
+                })
             }
         ) { innerPadding ->
             // The lists run on behind the floating tabs, so they get that space inside instead
@@ -139,50 +144,72 @@ fun KairosApp(
                 !state.hasAccess -> PermissionPrompt(modifier.padding(bottom = bottomSpace)) {
                     context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                 }
-                selectedTab == Tab.TODAY ->
-                    TodayScreen(
-                        apps = state.todayApps,
-                        limits = state.limits,
-                        usualByNowMs = state.usualByNowMs,
-                        dailyLimit = state.dailyLimit,
-                        averageMs = weekAverageMs,
-                        onSetDailyLimit = setDailyLimit,
-                        onSetCategory = onSetCategory,
-                        onSetLimit = { packageName, minutes ->
-                            onSetLimit(packageName, minutes)
-                            askIfNeeded(minutes)
-                        },
-                        canNotify = state.canNotify,
-                        showBatteryTip = state.showBatteryTip,
-                        onSnoozeBatteryTip = onSnoozeBatteryTip,
-                        showWatcherTip = state.showWatcherTip,
-                        watcherWasOn = state.watcherWasOn,
-                        onSnoozeWatcherTip = onSnoozeWatcherTip,
-                        entrance = { entrance.value },
-                        onOpenNotificationSettings = {
-                            openSettingsPage(
-                                context,
-                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                else -> TabEntrance(selectedTab, animate = switchedTab) { tab, tabModifier ->
+                    when (tab) {
+                        Tab.TODAY ->
+                            TodayScreen(
+                                apps = state.todayApps,
+                                limits = state.limits,
+                                usualByNowMs = state.usualByNowMs,
+                                dailyLimit = state.dailyLimit,
+                                averageMs = weekAverageMs,
+                                onSetDailyLimit = setDailyLimit,
+                                onSetCategory = onSetCategory,
+                                onSetLimit = { packageName, minutes ->
+                                    onSetLimit(packageName, minutes)
+                                    askIfNeeded(minutes)
+                                },
+                                canNotify = state.canNotify,
+                                showBatteryTip = state.showBatteryTip,
+                                onSnoozeBatteryTip = onSnoozeBatteryTip,
+                                showWatcherTip = state.showWatcherTip,
+                                watcherWasOn = state.watcherWasOn,
+                                onSnoozeWatcherTip = onSnoozeWatcherTip,
+                                entrance = { entrance.value },
+                                onOpenNotificationSettings = {
+                                    openSettingsPage(
+                                        context,
+                                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                    )
+                                },
+                                modifier = modifier.then(tabModifier),
+                                bottomSpace = bottomSpace
                             )
-                        },
-                        modifier = modifier,
-                        bottomSpace = bottomSpace
-                    )
-                selectedTab == Tab.ANALYTICS ->
-                    AnalyticsScreen(
-                        history = state.history,
-                        todayTotalMs = state.todayApps.sumOf { it.timeMs },
-                        dailyLimit = state.dailyLimit,
-                        averageMs = weekAverageMs,
-                        onSetDailyLimit = setDailyLimit,
-                        weekCategories = state.weekCategories,
-                        monthCategories = state.monthCategories,
-                        saveFailed = state.historySaveFailed,
-                        modifier = modifier,
-                        bottomSpace = bottomSpace
-                    )
+                        Tab.ANALYTICS ->
+                            AnalyticsScreen(
+                                history = state.history,
+                                todayTotalMs = state.todayApps.sumOf { it.timeMs },
+                                dailyLimit = state.dailyLimit,
+                                averageMs = weekAverageMs,
+                                onSetDailyLimit = setDailyLimit,
+                                weekCategories = state.weekCategories,
+                                monthCategories = state.monthCategories,
+                                saveFailed = state.historySaveFailed,
+                                modifier = modifier.then(tabModifier),
+                                bottomSpace = bottomSpace
+                            )
+                    }
+                }
             }
         }
+    }
+}
+
+/**
+ * Lets a tab fade in while it glides in from its own side.
+ * It never starts fully invisible (which AnimatedContent would do): after that, screen readers
+ * kept reading the page behind an open panel.
+ */
+@Composable
+private fun TabEntrance(tab: Tab, animate: Boolean, content: @Composable (Tab, Modifier) -> Unit) {
+    key(tab) { // a new tab starts its own animation
+        val shown = remember { Animatable(if (animate) 0f else 1f) }
+        LaunchedEffect(Unit) { shown.animateTo(1f, tween(280, easing = FastOutSlowInEasing)) }
+        val side = if (tab == Tab.TODAY) -1 else 1
+        content(tab, Modifier.graphicsLayer {
+            alpha = 0.05f + 0.95f * shown.value
+            translationX = side * (1f - shown.value) * size.width * 0.08f
+        })
     }
 }

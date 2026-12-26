@@ -3,7 +3,10 @@ package com.example.kairos
 import android.animation.ValueAnimator
 import android.os.PowerManager
 import android.os.SystemClock
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -31,13 +34,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -140,10 +146,13 @@ val glassColor: Color
 val onGlowColor: Color
     @Composable get() = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f)
 
-/** The thin light edge that makes a card look like glass. */
+/** The thin edge that makes a card look like glass: light from above, fading out downwards. */
 val glassBorder: BorderStroke
     @Composable get() = BorderStroke(
-        1.dp, if (isSystemInDarkTheme()) Color.White.copy(alpha = 0.12f) else Color.White
+        1.dp,
+        if (isSystemInDarkTheme()) Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.04f))
+        ) else SolidColor(Color.White)
     )
 
 /** Lets a list fade out at the top edge and behind the floating tab bar ([bottom] high). */
@@ -167,7 +176,8 @@ fun Modifier.fadingEdges(bottom: Dp): Modifier = this
 /** The floating pill at the bottom that switches between the tabs. */
 @Composable
 fun TabPill(selected: Tab, onSelect: (Tab) -> Unit) {
-    val colors = MaterialTheme.colorScheme
+    // Wide enough for large text settings too
+    val tabWidth = (118 * LocalDensity.current.fontScale).coerceIn(118f, 172f).dp
     Box(
         Modifier
             .fillMaxWidth()
@@ -177,33 +187,77 @@ fun TabPill(selected: Tab, onSelect: (Tab) -> Unit) {
     ) {
         Surface(
             shape = RoundedCornerShape(50),
-            color = colors.surfaceContainerHigh,
-            contentColor = colors.onSurface,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             border = glassBorder,
-            shadowElevation = 8.dp
+            shadowElevation = 12.dp
         ) {
-            Row(Modifier.padding(5.dp).selectableGroup()) {
-                Tab.entries.forEach { tab ->
-                    val isSel = tab == selected
-                    val content = if (isSel) colors.background else colors.onSurface
-                    Row(
-                        Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (isSel) colors.onSurface else Color.Transparent)
-                            .selectable(isSel, role = Role.Tab) { onSelect(tab) }
-                            .heightIn(min = 48.dp)
-                            .padding(horizontal = 20.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(painterResource(tab.icon), contentDescription = null, Modifier.size(20.dp), tint = content)
+            SlidingSwitch(
+                labels = Tab.entries.map { it.label },
+                selected = selected.ordinal,
+                onSelect = { onSelect(Tab.entries[it]) },
+                modifier = Modifier.width(tabWidth * Tab.entries.size),
+                icons = Tab.entries.map { it.icon }
+            )
+        }
+    }
+}
+
+/** Options side by side, with a soft highlight that slides to the selected one. */
+@Composable
+fun SlidingSwitch(
+    labels: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    icons: List<Int> = emptyList()
+) {
+    val colors = MaterialTheme.colorScheme
+    val tick = rememberTick()
+    BoxWithConstraints(modifier.padding(5.dp).height(48.dp)) {
+        val slot = maxWidth / labels.size
+        val x by animateDpAsState(
+            slot * selected, spring(dampingRatio = 0.85f, stiffness = 500f), label = "highlight"
+        )
+        Box(
+            Modifier
+                .offset { IntOffset(x.roundToPx(), 0) }
+                .width(slot)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(50))
+                .background(
+                    if (isSystemInDarkTheme()) colors.onSurface.copy(alpha = 0.14f)
+                    else colors.primary.copy(alpha = 0.14f)
+                )
+        )
+        Row(Modifier.fillMaxSize().selectableGroup()) {
+            labels.forEachIndexed { i, label ->
+                val isSel = i == selected
+                val color by animateColorAsState(
+                    if (isSel) colors.onSurface else colors.onSurface.copy(alpha = 0.65f), label = "tab"
+                )
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(50))
+                        .selectable(isSel, role = Role.Tab) {
+                            if (!isSel) tick()
+                            onSelect(i)
+                        },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    icons.getOrNull(i)?.let {
+                        Icon(painterResource(it), contentDescription = null, Modifier.size(20.dp), tint = color)
                         Spacer(Modifier.width(8.dp))
-                        Text(
-                            tab.label,
-                            color = content,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
-                        )
                     }
+                    Text(
+                        label,
+                        color = color,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
                 }
             }
         }

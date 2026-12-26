@@ -116,7 +116,7 @@ fun DailyLimitSheet(current: Int?, averageMs: Long?, onPick: (Int?) -> Unit, onD
             Text(
                 "Daily screen time limit",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(8.dp))
             Text(

@@ -7,6 +7,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import com.example.kairos.R
 
 /**
@@ -24,9 +25,20 @@ val JakartaSans = FontFamily(
     jakarta(400), jakarta(500), jakarta(600), jakarta(700), jakarta(800)
 )
 
-/** Material's standard text sizes, all switched to our font. */
+/**
+ * Material's standard text sizes in our font. Material's letter spacing is made for another font
+ * and looks loose in ours, so we set our own: the bigger the text, the tighter.
+ */
 val Typography = Typography().run {
-    fun TextStyle.jakarta() = copy(fontFamily = JakartaSans)
+    fun TextStyle.jakarta(): TextStyle {
+        val spacing = when {
+            fontSize.value >= 36 -> -0.04
+            fontSize.value >= 22 -> -0.02
+            fontSize.value >= 16 -> 0.0
+            else -> 0.01
+        }
+        return copy(fontFamily = JakartaSans, letterSpacing = spacing.em)
+    }
     copy(
         displayLarge = displayLarge.jakarta(),
         displayMedium = displayMedium.jakarta(),

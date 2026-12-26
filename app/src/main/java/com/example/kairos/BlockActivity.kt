@@ -140,7 +140,7 @@ private fun BlockActivity.BlockScreen(
                     "Time's up for today",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(12.dp))
@@ -160,14 +160,7 @@ private fun BlockActivity.BlockScreen(
                     textAlign = TextAlign.Center
                 )
             }
-            Button(
-                onClick = onGoHome,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-            ) {
-                Text("Go to home screen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            }
+            KairosButton("Go to home screen", onGoHome)
             if (!extraTaken) {
                 TextButton(onClick = onMoreTime, modifier = Modifier.fillMaxWidth()) {
                     Text("${ExtraTime.MINUTES} more minutes (once a day)")

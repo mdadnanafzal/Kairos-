@@ -67,7 +67,7 @@ fun BatteryGuideSheet(onOpenSettings: () -> Unit, onDismiss: () -> Unit) {
             Text(
                 "Get warnings on time",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.Bold
             )
             Spacer(Modifier.height(8.dp))
             Text(
@@ -82,9 +82,7 @@ fun BatteryGuideSheet(onOpenSettings: () -> Unit, onDismiss: () -> Unit) {
             GuideStep(3, "Choose \"Unrestricted\"")
             GuideStep(4, "Come back to Kairos. This tip disappears when it worked")
             Spacer(Modifier.height(12.dp))
-            Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
-                Text("Open settings", fontWeight = FontWeight.Bold)
-            }
+            KairosButton("Open settings", onOpenSettings)
         }
     }
 }
@@ -100,7 +98,7 @@ fun GuideStep(number: Int, text: String) {
                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
             contentAlignment = Alignment.Center
         ) {
-            Text("$number", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+            Text("$number", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(14.dp))
         Text(text, style = MaterialTheme.typography.bodyLarge)

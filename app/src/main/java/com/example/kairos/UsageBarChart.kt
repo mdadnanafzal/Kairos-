@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -57,11 +58,10 @@ fun UsageBarChart(days: List<ChartDay>, yardstick: Yardstick, modifier: Modifier
 
     val good = StatusColors.good
     val over = StatusColors.over
-    val track = MaterialTheme.colorScheme.surfaceContainerHigh
+    val tick = rememberTick()
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val strong = MaterialTheme.colorScheme.onSurface
     val cardColor = MaterialTheme.colorScheme.surfaceContainer
-    val baseline = MaterialTheme.colorScheme.outlineVariant
     val smallLabel = MaterialTheme.typography.labelSmall.copy(color = muted)
     val dayLabel = MaterialTheme.typography.labelMedium
     val textMeasurer = rememberTextMeasurer()
@@ -81,9 +81,9 @@ fun UsageBarChart(days: List<ChartDay>, yardstick: Yardstick, modifier: Modifier
         )
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
-                sel.totalMs?.let { formatDuration(it) } ?: "No data",
+                if (sel.totalMs != null) styledDuration(formatDuration(sel.totalMs), unitSize = 0.68f) else AnnotatedString("No data"),
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.width(12.dp))
             // Only finished days get an above/below verdict
@@ -102,7 +102,9 @@ fun UsageBarChart(days: List<ChartDay>, yardstick: Yardstick, modifier: Modifier
                 .pointerInput(days.size) {
                     detectTapGestures { pos ->
                         val slot = (pos.x / (size.width / days.size)).toInt()
-                        selected = slot.coerceIn(0, days.lastIndex)
+                        val tapped = slot.coerceIn(0, days.lastIndex)
+                        if (tapped != selected) tick()
+                        selected = tapped
                     }
                 }
         ) {
@@ -110,14 +112,14 @@ fun UsageBarChart(days: List<ChartDay>, yardstick: Yardstick, modifier: Modifier
             val chartHeight = size.height - labelArea
             val slotWidth = size.width / days.size
             val barWidth = minOf(slotWidth * (if (manyDays) 0.6f else 0.45f), 28.dp.toPx())
-            val radius = minOf(6.dp.toPx(), barWidth / 2)
+            val radius = minOf(7.dp.toPx(), barWidth / 2)
 
-            // Soft highlight behind the selected column
+            // Soft light behind the selected column
             drawRoundRect(
-                color = track,
+                color = strong.copy(alpha = 0.07f),
                 topLeft = Offset(slotWidth * selected + slotWidth * 0.1f, 0f),
-                size = Size(slotWidth * 0.8f, chartHeight),
-                cornerRadius = CornerRadius(minOf(12.dp.toPx(), slotWidth * 0.4f))
+                size = Size(slotWidth * 0.8f, size.height),
+                cornerRadius = CornerRadius(minOf(14.dp.toPx(), slotWidth * 0.4f))
             )
 
             days.forEachIndexed { i, day ->
@@ -138,7 +140,7 @@ fun UsageBarChart(days: List<ChartDay>, yardstick: Yardstick, modifier: Modifier
                         yardstick.ms > 0 && yardstick.isAbove(value) -> over
                         else -> good
                     }
-                    // Rounded at the top, flat on the baseline
+                    // Rounded on all corners, like the rest of the app
                     val path = Path().apply {
                         addRoundRect(
                             RoundRect(
@@ -146,10 +148,12 @@ fun UsageBarChart(days: List<ChartDay>, yardstick: Yardstick, modifier: Modifier
                                     left = centerX - barWidth / 2,
                                     top = chartHeight - barHeight,
                                     right = centerX + barWidth / 2,
-                                    bottom = chartHeight
+                                    bottom = chartHeight - 2.dp.toPx()
                                 ),
                                 topLeft = CornerRadius(radius),
-                                topRight = CornerRadius(radius)
+                                topRight = CornerRadius(radius),
+                                bottomLeft = CornerRadius(radius),
+                                bottomRight = CornerRadius(radius)
                             )
                         )
                     }
@@ -168,7 +172,7 @@ fun UsageBarChart(days: List<ChartDay>, yardstick: Yardstick, modifier: Modifier
                     val isSel = i == selected
                     val style = dayLabel.copy(
                         color = if (isSel) strong else muted,
-                        fontWeight = if (isSel) FontWeight.ExtraBold else FontWeight.Medium
+                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium
                     )
                     val measured = textMeasurer.measure(text, style)
                     // Centre under the bar, but keep it inside the chart's edges
@@ -178,9 +182,6 @@ fun UsageBarChart(days: List<ChartDay>, yardstick: Yardstick, modifier: Modifier
                 }
             }
 
-            // Baseline
-            drawLine(baseline, Offset(0f, chartHeight), Offset(size.width, chartHeight), 1.dp.toPx())
-
             // Dashed line at the limit or average, labelled on the right
             if (yardstick.ms > 0) {
                 val y = chartHeight - (yardstick.ms / maxValue) * chartHeight
@@ -188,8 +189,8 @@ fun UsageBarChart(days: List<ChartDay>, yardstick: Yardstick, modifier: Modifier
                     muted.copy(alpha = 0.7f),
                     Offset(0f, y),
                     Offset(size.width, y),
-                    strokeWidth = 1.5.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))
+                    strokeWidth = 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx()))
                 )
                 val label = textMeasurer.measure("${yardstick.name} ${formatLimit((yardstick.ms / 60_000).toInt())}", smallLabel)
                 val pad = 4.dp.toPx()
