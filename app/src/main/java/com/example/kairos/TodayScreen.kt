@@ -54,6 +54,7 @@ fun TodayScreen(
     watcherWasOn: Boolean,
     onSnoozeWatcherTip: () -> Unit,
     entrance: () -> Float, // 0 to 1 while the app comes in: the big number counts up with it
+    more: @Composable () -> Unit, // the "More" section at the end of the page
     modifier: Modifier = Modifier,
     bottomSpace: Dp = 0.dp // room for the floating tab bar
 ) {
@@ -220,6 +221,7 @@ fun TodayScreen(
                 }
             }
         }
+        item { more() }
     }
 }
 

@@ -18,6 +18,7 @@ object LimitNotifications {
     private const val LIMITS = "limit_warnings"
     private const val SOCIAL = "social_breaks"
     private const val DAILY_TAG = "daily-limit"
+    private const val SOCIAL_LIMIT_TAG = "social-limit"
 
     /** Android 13+ asks the user before an app may send notifications. */
     fun needsPermission(context: Context): Boolean =
@@ -86,6 +87,17 @@ object LimitNotifications {
         show(context, "social-break", socialBreakText(usedMs), SOCIAL)
     }
 
+    /** Says once a day that all social apps together reached their limit. [usedMs] is their total today. */
+    fun warnSocialLimitIfNeeded(context: Context, limitMinutes: Int, usedMs: Long): Boolean {
+        if (usedMs < limitMinutes * 60_000L) return false
+        val memory = AppLimit(SOCIAL_LIMIT_TAG, limitMinutes)
+        if (!canNotifySocial(context) || alreadyWarned(context, memory, 100)) return false
+        show(context, SOCIAL_LIMIT_TAG, socialLimitText(usedMs, limitMinutes), SOCIAL)
+        Log.d("Kairos", "social limit: warning at ${usedMs / 1000}s of ${limitMinutes * 60}s")
+        rememberWarning(context, memory, 100)
+        return true
+    }
+
     /** The app is covered by the "Time's up" page, so its notification is no longer needed. */
     fun markBlocked(context: Context, limit: AppLimit) {
         context.getSystemService(NotificationManager::class.java).cancel(limit.packageName, 1)
@@ -145,8 +157,8 @@ object LimitNotifications {
     private fun createChannels(manager: NotificationManager) {
         val limits = NotificationChannel(LIMITS, "Limit warnings", NotificationManager.IMPORTANCE_HIGH)
         limits.description = "When you're close to an app's limit or your daily limit"
-        val social = NotificationChannel(SOCIAL, "Social media breaks", NotificationManager.IMPORTANCE_HIGH)
-        social.description = "After every 20 minutes of social apps without a break"
+        val social = NotificationChannel(SOCIAL, "Social media", NotificationManager.IMPORTANCE_HIGH)
+        social.description = "Break reminders, and when you reach your social media limit"
         manager.createNotificationChannels(listOf(limits, social))
     }
 }

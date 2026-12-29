@@ -51,6 +51,8 @@ class MainActivity : ComponentActivity() {
                     onSetCategory = viewModel::setCategory,
                     onSetLimit = viewModel::setLimit,
                     onSetDailyLimit = viewModel::setDailyLimit,
+                    onSetSocialBreak = viewModel::setSocialBreak,
+                    onSetSocialLimit = viewModel::setSocialLimit,
                     onSnoozeBatteryTip = viewModel::snoozeBatteryTip,
                     onSnoozeWatcherTip = viewModel::snoozeWatcherTip
                 )
@@ -79,6 +81,8 @@ fun KairosApp(
     onSetCategory: (String, Category?) -> Unit,
     onSetLimit: (String, Int?) -> Unit,
     onSetDailyLimit: (Int?) -> Unit,
+    onSetSocialBreak: (Int?) -> Unit,
+    onSetSocialLimit: (Int?) -> Unit,
     onSnoozeBatteryTip: () -> Unit,
     onSnoozeWatcherTip: () -> Unit
 ) {
@@ -102,6 +106,14 @@ fun KairosApp(
     val setDailyLimit = { minutes: Int? ->
         onSetDailyLimit(minutes)
         askIfNeeded(minutes)
+    }
+
+    val openNotificationSettings = {
+        openSettingsPage(
+            context,
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        )
     }
 
     // The entrance after the start animation, from 0 to 1: the glow comes up and the number counts
@@ -166,11 +178,23 @@ fun KairosApp(
                                 watcherWasOn = state.watcherWasOn,
                                 onSnoozeWatcherTip = onSnoozeWatcherTip,
                                 entrance = { entrance.value },
-                                onOpenNotificationSettings = {
-                                    openSettingsPage(
-                                        context,
-                                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                onOpenNotificationSettings = openNotificationSettings,
+                                more = {
+                                    MoreSection(
+                                        breakMinutes = state.socialBreakMinutes,
+                                        socialLimit = state.socialLimit,
+                                        canNotify = state.canNotifySocial,
+                                        canAddWidget = state.canAddWidget,
+                                        onSetBreak = {
+                                            onSetSocialBreak(it)
+                                            askIfNeeded(it)
+                                        },
+                                        onSetLimit = {
+                                            onSetSocialLimit(it)
+                                            askIfNeeded(it)
+                                        },
+                                        onOpenNotificationSettings = openNotificationSettings,
+                                        onAddWidget = { KairosWidget.offer(context) }
                                     )
                                 },
                                 modifier = modifier.then(tabModifier),
@@ -179,6 +203,7 @@ fun KairosApp(
                         Tab.ANALYTICS ->
                             AnalyticsScreen(
                                 history = state.history,
+                                streak = state.streak,
                                 todayTotalMs = state.todayApps.sumOf { it.timeMs },
                                 dailyLimit = state.dailyLimit,
                                 averageMs = weekAverageMs,

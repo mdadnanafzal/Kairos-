@@ -87,11 +87,12 @@ class LimitWatcherService : AccessibilityService() {
     private fun startWatching(app: String) {
         paused = false
         watchJob?.cancel()
-        // Three timers side by side; cancelling watchJob stops them all
+        // Four timers side by side; cancelling watchJob stops them all
         watchJob = scope.launch {
             launch { retryLaterOnError { watchLimit(app) } }
             launch { retryLaterOnError { watchSocial(app) } }
             launch { retryLaterOnError { watchDailyTotal(app) } }
+            launch { retryLaterOnError { watchSocialTotal(app) } }
         }
     }
 
@@ -159,6 +160,7 @@ class LimitWatcherService : AccessibilityService() {
     private suspend fun watchSocial(app: String) {
         var lastUsedMs = -1L
         while (true) {
+            val remindEveryMs = (SocialSettings.breakMinutes(this) ?: return) * 60_000L // null = turned off
             val session = withContext(Dispatchers.IO) { SocialBreak.current(this@LimitWatcherService) }
             if (Categories.categoryFor(this, app) != Category.SOCIAL) return
             val usedMs = session?.usedMs ?: 0L // null = this app was opened just now
@@ -168,8 +170,27 @@ class LimitWatcherService : AccessibilityService() {
             }
             lastUsedMs = usedMs
             if (session != null) SocialBreak.remindIfNeeded(this, session)
-            val untilNext = SocialBreak.REMIND_EVERY_MS - usedMs % SocialBreak.REMIND_EVERY_MS
+            val untilNext = remindEveryMs - usedMs % remindEveryMs
             delay(maxOf(untilNext, 1_000L))
+        }
+    }
+
+    /** For a social app: sleeps until all social apps together reach their daily limit, and says so. */
+    private suspend fun watchSocialTotal(app: String) {
+        var lastUsedMs = -1L
+        while (true) {
+            val limitMinutes = SocialSettings.dailyMinutes(this) ?: return
+            val usedMs = withContext(Dispatchers.IO) { SocialBreak.usedTodayMs(this@LimitWatcherService) }
+            if (Categories.categoryFor(this, app) != Category.SOCIAL) return
+            if (usedMs == lastUsedMs) { // the time stands still, so the app isn't on screen
+                paused = true
+                return
+            }
+            lastUsedMs = usedMs
+            LimitNotifications.warnSocialLimitIfNeeded(this, limitMinutes, usedMs)
+            val left = limitMinutes * 60_000L - usedMs
+            if (left <= 0) return // reached: nothing more to say today
+            delay(maxOf(left, 1_000L))
         }
     }
 

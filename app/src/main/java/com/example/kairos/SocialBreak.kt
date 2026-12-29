@@ -34,9 +34,31 @@ fun currentSocialSession(socialSpans: List<AppSpan>, now: Long, breakMs: Long): 
     return SocialSession(startedAt, usedMs, ongoing = lastEnd == now)
 }
 
-/** Reminds the user to take a break after every 20 minutes of social apps in one stretch. */
+/** What the user chose for social apps. Kept in a small settings file. */
+object SocialSettings {
+    private fun prefs(context: Context) =
+        context.getSharedPreferences("social_settings", Context.MODE_PRIVATE)
+
+    /** Remind of a break after every so many minutes in one stretch. Null = off. */
+    fun breakMinutes(context: Context): Int? =
+        prefs(context).getInt("break_minutes", DEFAULT_BREAK_MINUTES).takeIf { it > 0 }
+
+    fun setBreakMinutes(context: Context, minutes: Int?) {
+        prefs(context).edit().putInt("break_minutes", minutes ?: 0).apply()
+    }
+
+    /** Daily limit for all social apps together, in minutes. Null = not set. */
+    fun dailyMinutes(context: Context): Int? = prefs(context).getInt("daily_minutes", 0).takeIf { it > 0 }
+
+    fun setDailyMinutes(context: Context, minutes: Int?) {
+        prefs(context).edit().putInt("daily_minutes", minutes ?: 0).apply()
+    }
+
+    private const val DEFAULT_BREAK_MINUTES = 20
+}
+
+/** Reminds the user to take a break after every 20 minutes (or their own choice) of social apps in one stretch. */
 object SocialBreak {
-    const val REMIND_EVERY_MS = 20 * 60_000L
     private const val BREAK_MS = 5 * 60_000L
     private const val LOOK_BACK_MS = 6 * 60 * 60_000L // far enough to see where a stretch began
 
@@ -48,14 +70,23 @@ object SocialBreak {
         return currentSocialSession(socialSpans(context, now), now, BREAK_MS)
     }
 
+    /** Today's time in all social apps together. Call it off the main thread. */
+    suspend fun usedTodayMs(context: Context): Long {
+        Categories.setOverrides(UsageDatabase.get(context).usageDao().getCategoryOverrides())
+        return UsageRepository.calculateUsage(context, UsageRepository.startOfToday(), System.currentTimeMillis())
+            .filterKeys { Categories.categoryFor(context, it) == Category.SOCIAL }
+            .values.sumOf { it.timeMs }
+    }
+
     /** Shows the reminder if one is due. Each one (20m, 40m, ...) comes once per stretch. */
     fun remindIfNeeded(context: Context, session: SocialSession): Boolean {
-        val level = session.usedMs / REMIND_EVERY_MS
+        val minutes = SocialSettings.breakMinutes(context) ?: return false // turned off
+        val level = session.usedMs / (minutes * 60_000L)
         if (!session.ongoing || level == 0L || !LimitNotifications.canNotifySocial(context)) return false
 
-        // Saved as "start of the stretch|last reminder", so a new stretch starts fresh
+        // Saved as "start of the stretch|minutes|last reminder", so a new stretch or setting starts fresh
         val prefs = context.getSharedPreferences("social_break", Context.MODE_PRIVATE)
-        val key = "${session.startedAt}|"
+        val key = "${session.startedAt}|$minutes|"
         val last = prefs.getString("last", null)
         if (last != null && last.startsWith(key) && last.removePrefix(key).toLong() >= level) return false
 

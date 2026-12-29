@@ -77,6 +77,9 @@ class LimitWorker(context: Context, params: WorkerParameters) :
             if (!UsageRepository.hasUsageAccess(context)) return
             val session = SocialBreak.current(context)
             val reminded = session != null && SocialBreak.remindIfNeeded(context, session)
+            SocialSettings.dailyMinutes(context)?.let {
+                LimitNotifications.warnSocialLimitIfNeeded(context, it, SocialBreak.usedTodayMs(context))
+            }
             Log.d("Kairos", "social check: ${(session?.usedMs ?: 0L) / 60_000}m in one stretch, reminded=$reminded")
         } catch (e: Exception) {
             if (e is CancellationException) throw e

@@ -97,7 +97,7 @@ fun WatcherGuideSheet(onAgree: () -> Unit, onNotNow: () -> Unit, onDismiss: () -
                 "Kairos uses Android's Accessibility permission to see which app is open. When " +
                     "you reach a daily limit you set, it covers that app with a \"Time's up\" screen. " +
                     "It also warns you about your daily limit, reminds you to take a break after " +
-                    "20 minutes of social apps, " +
+                    "a long stretch of social apps, tells you when you reach your social media limit, " +
                     "and keeps the Kairos widget up to date."
             )
             Paragraph(

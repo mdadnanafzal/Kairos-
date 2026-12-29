@@ -34,6 +34,7 @@ enum class Range(val label: String, val days: Int) {
 @Composable
 fun AnalyticsScreen(
     history: List<DaySummary>,
+    streak: Streak, // days in a row within the daily limit
     todayTotalMs: Long,
     dailyLimit: Int?, // for all apps together, in minutes; null = not set
     averageMs: Long?, // the last 7 days, for suggesting a limit
@@ -101,7 +102,7 @@ fun AnalyticsScreen(
         } else {
             item { RangeToggle(range, onChange = { range = it }) }
             item { UsageBarChart(lastDays(history, todayTotalMs, range.days), yardstick) }
-            item { LimitCard(history, dailyLimit, range, onEdit = { editingLimit = true }) }
+            item { LimitCard(history, streak, dailyLimit, range, onEdit = { editingLimit = true }) }
             item { TrendCard(history, range) }
             val categories = if (range == Range.WEEK) weekCategories else monthCategories
             if (categories.isNotEmpty()) {
@@ -143,7 +144,7 @@ private fun RangeToggle(selected: Range, onChange: (Range) -> Unit) {
 /** How often you stayed under your daily limit, or a button to set one. */
 @Composable
 private fun LimitCard(
-    history: List<DaySummary>, dailyLimit: Int?, range: Range, onEdit: () -> Unit
+    history: List<DaySummary>, streak: Streak, dailyLimit: Int?, range: Range, onEdit: () -> Unit
 ) {
     KairosCard(Modifier.fillMaxWidth()) {
         if (dailyLimit == null) {
@@ -184,6 +185,17 @@ private fun LimitCard(
             Spacer(Modifier.width(12.dp))
             QuietButton("Change", onEdit)
         }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            streakTitle(streak),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            streakDetail(streak),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

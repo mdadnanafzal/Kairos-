@@ -27,8 +27,13 @@ data class KairosState(
     val showWatcherTip: Boolean = false, // true = the limit watcher isn't turned on
     val watcherWasOn: Boolean = false, // true = it was on before, so it got turned off
     val history: List<DaySummary> = emptyList(),  // saved past days, newest first
+    val streak: Streak = Streak(0, 0), // days in a row within the daily limit
     val weekCategories: List<CategoryUsage> = emptyList(), // last 7 days incl. today
     val monthCategories: List<CategoryUsage> = emptyList(), // last 30 days incl. today
+    val socialBreakMinutes: Int? = null, // remind of a break after this long, null = off
+    val socialLimit: Int? = null, // for all social apps together, in minutes; null = not set
+    val canNotifySocial: Boolean = true, // false = the social media notifications can't be shown
+    val canAddWidget: Boolean = false, // true = no widget yet, and Kairos can offer one
     val historySaveFailed: Boolean = false
 )
 
@@ -80,12 +85,17 @@ class KairosViewModel(application: Application) : AndroidViewModel(application) 
                 usualByNowMs = usualByNow,
                 dailyLimit = DailyLimit.get(context),
                 canNotify = LimitNotifications.canNotify(context),
+                socialBreakMinutes = SocialSettings.breakMinutes(context),
+                socialLimit = SocialSettings.dailyMinutes(context),
+                canNotifySocial = LimitNotifications.canNotifySocial(context),
+                canAddWidget = KairosWidget.canOffer(context),
                 showBatteryTip = BatteryGuide.shouldShow(context),
                 showWatcherTip = WatcherGuide.shouldShow(context),
                 watcherWasOn = WatcherGuide.wasOn(context))
 
             // 2. Then save any finished days we haven't saved yet, and read the history
             try {
+                var streak = state.streak
                 val loaded = withContext(Dispatchers.IO) {
                     HistoryRepository.saveMissingDays(context)
                     val dao = UsageDatabase.get(context).usageDao()
@@ -96,10 +106,13 @@ class KairosViewModel(application: Application) : AndroidViewModel(application) 
                         val saved = dao.getAppTotalsSince(from).map { it.packageName to it.timeMs }
                         return Categories.summarize(context, saved + todayPairs)
                     }
-                    Triple(dao.getDaySummaries(), categoriesForLast(7), categoriesForLast(30))
+                    val summaries = dao.getDaySummaries()
+                    streak = loadStreak(context, dao, summaries)
+                    Triple(summaries, categoriesForLast(7), categoriesForLast(30))
                 }
                 state = state.copy(
                     history = loaded.first,
+                    streak = streak,
                     weekCategories = loaded.second,
                     monthCategories = loaded.third,
                     historySaveFailed = false
@@ -147,11 +160,34 @@ class KairosViewModel(application: Application) : AndroidViewModel(application) 
         state = state.copy(showWatcherTip = false)
     }
 
+    /** Saves after how many minutes to remind of a break from social apps. Null = never. */
+    fun setSocialBreak(minutes: Int?) {
+        SocialSettings.setBreakMinutes(getApplication(), minutes)
+        state = state.copy(socialBreakMinutes = minutes)
+    }
+
+    /** Saves the limit for all social apps together, or removes it when [minutes] is null. */
+    fun setSocialLimit(minutes: Int?) {
+        SocialSettings.setDailyMinutes(getApplication(), minutes)
+        state = state.copy(socialLimit = minutes)
+    }
+
     /** Saves the limit for all apps together, or removes it when [minutes] is null. */
     fun setDailyLimit(minutes: Int?) {
-        DailyLimit.set(getApplication(), minutes)
+        val context = getApplication<Application>()
+        DailyLimit.set(context, minutes)
         state = state.copy(dailyLimit = minutes)
-        refresh() // also redraws the widget
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    UsageDatabase.get(context).usageDao()
+                        .saveDailyLimitChange(DailyLimitChange(LocalDate.now().toString(), minutes ?: 0))
+                }
+            } catch (e: Exception) {
+                Log.e("Kairos", "Saving the daily limit for streaks failed", e)
+            }
+            refresh() // also redraws the widget
+        }
     }
 
     /** Saves a daily limit for an app, or removes it when [minutes] is null. */

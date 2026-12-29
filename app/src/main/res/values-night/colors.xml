@@ -4,4 +4,11 @@
     <color name="splash_background">@color/kairos_background_dark</color>
     <color name="splash_track">#FF2C3048</color>
     <color name="splash_letter">#FFFFFFFF</color>
+    <!-- The widget's picture in the widget list -->
+    <color name="widget_preview_surface">#FF161824</color>
+    <color name="widget_preview_track">#FF1F2231</color>
+    <color name="widget_preview_accent">#FF8B7CF6</color>
+    <color name="widget_preview_text">#FFEDEEF6</color>
+    <color name="widget_preview_muted">#FF9497AD</color>
+    <color name="widget_preview_good">#FF26B39E</color>
 </resources>

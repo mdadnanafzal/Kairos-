@@ -154,9 +154,13 @@ fun LimitPicker(
     var showCustom by remember { mutableStateOf(isCustom) }
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        LimitChip("No limit", selected = current == null && !showCustom) { onPick(null) }
+        LimitChip("No limit", selected = current == null && !showCustom) {
+            showCustom = false
+            onPick(null)
+        }
         presets.forEach { minutes ->
             LimitChip(formatLimit(minutes), selected = current == minutes && !showCustom) {
+                showCustom = false // some panels stay open after a choice
                 onPick(minutes)
             }
         }
@@ -185,7 +189,7 @@ fun LimitPicker(
 }
 
 @Composable
-private fun LimitChip(label: String, selected: Boolean, onClick: () -> Unit) {
+fun LimitChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val tick = rememberTick()
     val colors = MaterialTheme.colorScheme
     FilterChip(

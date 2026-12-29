@@ -68,6 +68,12 @@ fun warningText(appName: String, usedMs: Long, limitMinutes: Int): WarningText {
     return WarningText(title, "You've used ${formatLimit(used)} of your ${formatLimit(limitMinutes)} limit.")
 }
 
+/** Once a day, when all social apps together reach the limit the user set for them. */
+fun socialLimitText(usedMs: Long, limitMinutes: Int) = WarningText(
+    "Social media limit reached",
+    "You've spent ${formatLimit((usedMs / 60_000).toInt())} on social apps today. Your limit is ${formatLimit(limitMinutes)}."
+)
+
 /** The reminder after a long stretch of social apps. */
 fun socialBreakText(usedMs: Long) = WarningText(
     "Time for a break?",

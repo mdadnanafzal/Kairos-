@@ -50,6 +50,16 @@ data class AppLimit(
     val minutes: Int
 )
 
+/**
+ * The limit for all apps together, from [day] on, until the next row. 0 = no limit.
+ * It lets a streak judge each day by the limit it had. One row per day: the last choice counts.
+ */
+@Entity(tableName = "daily_limit_changes")
+data class DailyLimitChange(
+    @PrimaryKey val day: String,
+    val minutes: Int
+)
+
 /** The questions (queries) we can ask the database. */
 @Dao
 interface UsageDao {
@@ -111,6 +121,12 @@ interface UsageDao {
 
     @Query("DELETE FROM app_limits WHERE packageName = :packageName")
     suspend fun removeLimit(packageName: String)
+
+    @Query("SELECT * FROM daily_limit_changes")
+    suspend fun getDailyLimitChanges(): List<DailyLimitChange>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveDailyLimitChange(change: DailyLimitChange)
 }
 
 /** Total time for one app over several days, built by getAppTotalsSince() (not a table). */
@@ -129,12 +145,13 @@ data class DaySummary(
  *  1: daily_usage, saved_days
  *  2: + category_overrides (step 2e)
  *  3: + app_limits (step 3b)
+ *  4: + daily_limit_changes (step 5c)
  * When you change a table, raise the version AND add a Migration below,
  * otherwise the app crashes on phones that already have the old database.
  */
 @Database(
-    entities = [DailyUsage::class, SavedDay::class, CategoryOverride::class, AppLimit::class],
-    version = 3,
+    entities = [DailyUsage::class, SavedDay::class, CategoryOverride::class, AppLimit::class, DailyLimitChange::class],
+    version = 4,
     exportSchema = false
 )
 abstract class UsageDatabase : RoomDatabase() {
@@ -163,6 +180,17 @@ abstract class UsageDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 3 -> 4: add the table that remembers the daily limit over time. */
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `daily_limit_changes` (" +
+                        "`day` TEXT NOT NULL, `minutes` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`day`))"
+                )
+            }
+        }
+
         @Volatile
         private var instance: UsageDatabase? = null
 
@@ -175,7 +203,7 @@ abstract class UsageDatabase : RoomDatabase() {
                     "kairos.db"
                 )
                     // Upgrades an existing database without losing the saved history
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { instance = it }
             }

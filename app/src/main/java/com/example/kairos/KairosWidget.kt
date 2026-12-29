@@ -1,5 +1,7 @@
 package com.example.kairos
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.text.format.DateFormat
 import android.util.Log
@@ -102,6 +104,19 @@ class KairosWidget : GlanceAppWidget() {
         val LARGE = DpSize(300.dp, 170.dp) // like TALL; without it Android would pick WIDE
 
         private val data = MutableStateFlow(WidgetData())
+
+        /** True if there's no Kairos widget yet and the home screen lets apps offer one. */
+        fun canOffer(context: Context): Boolean {
+            val manager = AppWidgetManager.getInstance(context)
+            val receiver = ComponentName(context, KairosWidgetReceiver::class.java)
+            return manager.isRequestPinAppWidgetSupported && manager.getAppWidgetIds(receiver).isEmpty()
+        }
+
+        /** Android shows its own "Add to home screen" question; the user decides there. */
+        fun offer(context: Context) {
+            AppWidgetManager.getInstance(context)
+                .requestPinAppWidget(ComponentName(context, KairosWidgetReceiver::class.java), null, null)
+        }
 
         /** Works out today's numbers again and redraws. Does nothing if no widget is placed. */
         suspend fun refresh(context: Context) {
