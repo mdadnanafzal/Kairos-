@@ -1,14 +1,9 @@
 package com.example.kairos
 
 import android.content.Context
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
 /** The user's limit for all apps together, in minutes. Null = not set. */
@@ -98,49 +93,27 @@ fun suggestedLimit(averageMs: Long): Int? {
 }
 
 /** Bottom panel to set, change or remove the daily limit. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DailyLimitSheet(current: Int?, averageMs: Long?, onPick: (Int?) -> Unit, onDismiss: () -> Unit) {
     val suggestion = averageMs?.let { suggestedLimit(it) }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
-    ) {
-        Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp)
-        ) {
-            Text(
-                "Daily screen time limit",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "For all your apps together." + when {
-                    averageMs == null -> ""
-                    suggestion == null -> " Your average is ${formatDuration(averageMs)} a day."
-                    else -> " Your average is ${formatDuration(averageMs)} a day, so " +
-                        "${formatLimit(suggestion)} is a good first step."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(12.dp))
-            LimitPicker(
-                current, onPick,
-                presets = (listOf(120, 180, 240) + listOfNotNull(suggestion)).distinct().sorted(),
-                customStart = suggestion ?: 180
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Kairos doesn't block anything at this limit. It warns you at 80% and when you reach it.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+    KairosSheet("Daily limit", onDismiss, subtitle = "For all your apps together.") {
+        KairosCard {
+            TileTitle("Your limit now")
+            if (current == null) Text("No limit", style = MaterialTheme.typography.headlineLarge)
+            else DotNumber(formatLimit(current), 64.sp)
+            if (averageMs != null) {
+                Text(
+                    "Your average is ${formatDuration(averageMs)} a day" +
+                        if (suggestion == null) "." else ", so ${formatLimit(suggestion)} is a good first step.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
         }
+        LimitPicker(
+            current, onPick,
+            presets = (listOf(120, 180, 240) + listOfNotNull(suggestion)).distinct().sorted(),
+            customStart = suggestion ?: 180
+        )
+        WallText("Kairos doesn't block anything at this limit. It warns you at 80% and when you reach it.")
     }
 }

@@ -1,32 +1,30 @@
 package com.example.kairos
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * Bottom panel for one app: its daily limit and its category.
  * Picking the automatic category removes the user's choice (so Kairos keeps following
  * its own rules for that app). A null limit means "no limit".
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppSettingsSheet(
     app: AppUsage,
@@ -40,101 +38,81 @@ fun AppSettingsSheet(
     val automatic = remember(app.packageName) {
         Categories.automaticCategoryFor(context, app.packageName)
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        // Open fully at once, so the categories below the limit are not cut off
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
-    ) {
-        Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                app.icon?.let {
-                    Image(
-                        it.asImageBitmap(),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(13.dp))
-                    )
-                    Spacer(Modifier.width(14.dp))
-                }
-                Column {
-                    Text(
-                        app.appName,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        listOfNotNull(
-                            "${formatDuration(app.timeMs)} today",
-                            if (app.opens == 1) "1 open" else "${app.opens} opens",
-                            if (dayTotalMs > 0) "${app.timeMs * 100 / dayTotalMs}% of your day" else null
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+    KairosSheet(
+        title = app.appName,
+        onDismiss = onDismiss,
+        icon = app.icon?.let {
+            {
+                Image(
+                    it.asImageBitmap(),
+                    contentDescription = null,
+                    modifier = Modifier.size(48.dp).clip(InnerShape),
+                    colorFilter = blackAndWhite
+                )
             }
-            Spacer(Modifier.height(8.dp))
-            SectionTitle("Daily limit")
-            Spacer(Modifier.height(8.dp))
-            LimitPicker(limitMinutes, onPickLimit)
-            Spacer(Modifier.height(12.dp))
-            SectionTitle("Category")
-            Spacer(Modifier.height(8.dp))
+        }
+    ) {
+        KairosCard {
+            TileTitle("Today")
+            DotNumber(formatDuration(app.timeMs), 56.sp)
+            Text(
+                listOfNotNull(
+                    if (app.opens == 1) "1 open" else "${app.opens} opens",
+                    if (dayTotalMs > 0) "${app.timeMs * 100 / dayTotalMs}% of your day" else null
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+        SectionTitle("Daily limit")
+        LimitPicker(limitMinutes, onPickLimit)
+        SectionTitle("Category")
+        Panel {
             val tick = rememberTick()
-            Category.entries.forEach { cat ->
-                val isSel = cat == app.category
-                val pick = { tick(); onPickCategory(if (cat == automatic) null else cat) }
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            if (isSel) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                            else Color.Transparent
-                        )
-                        .pressable(pick)
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        cat.label,
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal
-                    )
-                    if (cat == automatic) {
-                        Text(
-                            "Automatic",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    if (isSel) {
-                        Icon(
-                            painterResource(R.drawable.ic_check),
-                            contentDescription = "Selected",
-                            modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
+            Category.entries.forEachIndexed { i, cat ->
+                if (i > 0) RowDivider()
+                CategoryRow(cat.label, selected = cat == app.category, automatic = cat == automatic) {
+                    tick()
+                    onPickCategory(if (cat == automatic) null else cat)
                 }
             }
         }
     }
 }
 
+@Composable
+private fun CategoryRow(label: String, selected: Boolean, automatic: Boolean, onPick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .pressable(onPick)
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            label,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+        )
+        if (automatic) {
+            Text("Automatic", style = MaterialTheme.typography.labelMedium, color = quietColor)
+            Spacer(Modifier.width(8.dp))
+        }
+        if (selected) {
+            Icon(
+                painterResource(R.drawable.ic_check),
+                contentDescription = "Selected",
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
 private val limitPresets = listOf(30, 60, 120) // minutes
 
-/** Buttons for the usual limits, plus "Custom" which opens hour and minute steppers. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Tiles for the usual limits, plus "Custom" which opens hour and minute steppers. */
 @Composable
 fun LimitPicker(
     current: Int?,
@@ -145,88 +123,94 @@ fun LimitPicker(
     val isCustom = current != null && current !in presets
     var showCustom by remember { mutableStateOf(isCustom) }
 
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        LimitChip("No limit", selected = current == null && !showCustom) {
-            showCustom = false
-            onPick(null)
+    val choices = listOf(Choice("No limit", current == null && !showCustom) {
+        showCustom = false
+        onPick(null)
+    }) + presets.map { minutes ->
+        Choice(formatLimit(minutes), current == minutes && !showCustom) {
+            showCustom = false // some panels stay open after a choice
+            onPick(minutes)
         }
-        presets.forEach { minutes ->
-            LimitChip(formatLimit(minutes), selected = current == minutes && !showCustom) {
-                showCustom = false // some panels stay open after a choice
-                onPick(minutes)
-            }
-        }
-        LimitChip("Custom", selected = showCustom) { showCustom = true }
-    }
+    } + Choice("Custom", showCustom) { showCustom = true }
+    ChoiceTiles(choices, perRow = 3)
 
     if (showCustom) {
         var hours by remember { mutableIntStateOf((current ?: customStart) / 60) }
         var minutes by remember { mutableIntStateOf((current ?: customStart) % 60) }
         val total = hours * 60 + minutes
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            Stepper("hours", hours, step = 1, max = 23) { hours = it }
-            Stepper("minutes", minutes, step = 5, max = 55) { minutes = it }
+        KairosCard {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Stepper("hours", hours, step = 1, max = 23) { hours = it }
+                Stepper("minutes", minutes, step = 5, max = 55) { minutes = it }
+            }
+            Spacer(Modifier.height(20.dp))
+            KairosButton(
+                if (total > 0) "Set limit to ${formatLimit(total)}" else "Choose a time",
+                onClick = { onPick(total) },
+                enabled = total > 0 // a limit of 0 minutes makes no sense
+            )
         }
-        KairosButton(
-            if (total > 0) "Set limit to ${formatLimit(total)}" else "Choose a time",
-            onClick = { onPick(total) },
-            enabled = total > 0 // a limit of 0 minutes makes no sense
-        )
     }
 }
 
+/** One of a few options, of which one is chosen. */
+class Choice(val label: String, val selected: Boolean, val onPick: () -> Unit)
+
+/** The options as small tiles of the same size; the chosen one is orange. */
 @Composable
-fun LimitChip(label: String, selected: Boolean, onClick: () -> Unit) {
+fun ChoiceTiles(choices: List<Choice>, perRow: Int) {
     val tick = rememberTick()
     val colors = MaterialTheme.colorScheme
-    FilterChip(
-        selected = selected,
-        onClick = { tick(); onClick() },
-        label = { Text(label, Modifier.padding(vertical = 10.dp), fontWeight = FontWeight.SemiBold) },
-        shape = RoundedCornerShape(50), // round like every other button
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = colors.onSurface.copy(alpha = 0.06f),
-            labelColor = colors.onSurface,
-            selectedContainerColor = colors.primary,
-            selectedLabelColor = colors.onPrimary
-        ),
-        border = null
-    )
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        choices.chunked(perRow).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { choice ->
+                    Surface(
+                        selected = choice.selected,
+                        onClick = { tick(); choice.onPick() },
+                        modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                        shape = InnerShape,
+                        color = if (choice.selected) colors.primary else colors.surfaceContainer,
+                        contentColor = if (choice.selected) colors.onPrimary else colors.onSurface,
+                        shadowElevation = 3.dp
+                    ) {
+                        Box(Modifier.matte().heightIn(min = 52.dp).padding(4.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                choice.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
-/** A number with - and + buttons, kept between 0 and [max]. */
+/** A big number with - and + buttons below it, kept between 0 and [max]. */
 @Composable
 private fun Stepper(label: String, value: Int, step: Int, max: Int, onChange: (Int) -> Unit) {
-    val tick = rememberTick()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        // The descriptions are read aloud by TalkBack, Android's screen reader
-        FilledTonalIconButton(
-            onClick = { tick(); onChange(value - step) },
-            enabled = value - step >= 0,
-            modifier = Modifier.semantics { contentDescription = "Fewer $label" }
-        ) { Icon(painterResource(R.drawable.ic_minus), contentDescription = null, Modifier.size(20.dp)) }
-        Column(Modifier.width(60.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                "$value",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        DotNumber("$value", 56.sp)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = quietColor)
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The descriptions are read aloud by TalkBack, Android's screen reader
+            StepButton(R.drawable.ic_minus, "Fewer $label", enabled = value - step >= 0) { onChange(value - step) }
+            StepButton(R.drawable.ic_plus, "More $label", enabled = value + step <= max) { onChange(value + step) }
         }
-        FilledTonalIconButton(
-            onClick = { tick(); onChange(value + step) },
-            enabled = value + step <= max,
-            modifier = Modifier.semantics { contentDescription = "More $label" }
-        ) { Icon(painterResource(R.drawable.ic_plus), contentDescription = null, Modifier.size(20.dp)) }
     }
+}
+
+@Composable
+private fun StepButton(icon: Int, description: String, enabled: Boolean, onClick: () -> Unit) {
+    val tick = rememberTick()
+    FilledTonalIconButton(
+        onClick = { tick(); onClick() },
+        enabled = enabled,
+        modifier = Modifier.size(52.dp).semantics { contentDescription = description },
+        shape = InnerShape
+    ) { Icon(painterResource(icon), contentDescription = null, Modifier.size(20.dp)) }
 }

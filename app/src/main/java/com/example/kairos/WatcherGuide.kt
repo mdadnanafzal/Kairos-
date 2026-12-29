@@ -5,12 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /** Helps the user turn on the limit watcher (LimitWatcherService). */
@@ -73,26 +70,10 @@ fun openSettingsPage(context: Context, page: Intent) {
  * Explains why Kairos wants the Accessibility permission BEFORE sending the user to
  * Settings. Google Play requires this: say what is used, why, and let the user refuse.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WatcherGuideSheet(onAgree: () -> Unit, onNotNow: () -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
-    ) {
-        Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp)
-        ) {
-            Text(
-                "Block apps when time is up",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(8.dp))
+    KairosSheet("Block apps when time is up", onDismiss) {
+        KairosCard {
             Paragraph(
                 "Kairos uses Android's Accessibility permission to see which app is open. When " +
                     "you reach a daily limit you set, it covers that app with a \"Time's up\" screen. " +
@@ -108,23 +89,18 @@ fun WatcherGuideSheet(onAgree: () -> Unit, onNotNow: () -> Unit, onDismiss: () -
                 "Android will show a general warning about \"full control\". It's the same for " +
                     "every app with this permission, even though Kairos uses only a small part of it."
             )
-            Spacer(Modifier.height(8.dp))
+        }
+        KairosCard {
             GuideStep(1, "Tap \"Agree and open settings\"")
             GuideStep(2, "Tap \"Installed apps\" (on some phones \"Downloaded apps\"), then \"Kairos\"")
             GuideStep(3, "Turn it on and allow it")
-            Spacer(Modifier.height(12.dp))
-            KairosButton("Agree and open settings", onAgree)
-            TextButton(onClick = onNotNow, modifier = Modifier.fillMaxWidth()) { Text("Not now") }
         }
+        KairosButton("Agree and open settings", onAgree)
+        WallTextButton("Not now", onNotNow)
     }
 }
 
 @Composable
 private fun Paragraph(text: String) {
-    Text(
-        text,
-        modifier = Modifier.padding(bottom = 8.dp),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
+    Text(text, modifier = Modifier.padding(vertical = 5.dp), style = MaterialTheme.typography.bodyMedium)
 }

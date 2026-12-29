@@ -5,18 +5,13 @@ import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * To save battery, phones (Samsung especially) delay or stop background work, which makes
@@ -50,56 +45,28 @@ object BatteryGuide {
 }
 
 /** Bottom panel with the steps for turning off battery optimisation. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BatteryGuideSheet(onOpenSettings: () -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+    KairosSheet(
+        "Warnings on time", onDismiss,
+        subtitle = "To save battery, your phone can pause apps you're not using. Then Kairos " +
+            "can't check your limits. Kairos only does a short check about every 15 minutes."
     ) {
-        Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp)
-        ) {
-            Text(
-                "Get warnings on time",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "To save battery, your phone can pause apps you're not using. Then Kairos " +
-                    "can't check your limits. Kairos only does a short check about every 15 minutes.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(20.dp))
+        KairosCard {
             GuideStep(1, "Tap \"Open settings\" below")
             GuideStep(2, "Scroll down and tap \"Battery\" (on some phones \"App battery usage\")")
             GuideStep(3, "Choose \"Unrestricted\"")
             GuideStep(4, "Come back to Kairos. This tip disappears when it worked")
-            Spacer(Modifier.height(12.dp))
-            KairosButton("Open settings", onOpenSettings)
         }
+        KairosButton("Open settings", onOpenSettings)
     }
 }
 
-/** One numbered line of a guide. */
+/** One numbered line of a guide, on a tile. */
 @Composable
 fun GuideStep(number: Int, text: String) {
     Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("$number", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-        }
+        DotNumber("$number", 32.sp, Modifier.widthIn(min = 26.dp))
         Spacer(Modifier.width(14.dp))
         Text(text, style = MaterialTheme.typography.bodyLarge)
     }

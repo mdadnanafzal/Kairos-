@@ -132,26 +132,15 @@ private fun WidgetSettingsScreen(saved: Int, onCancel: () -> Unit, onSave: (Int)
             val lightText = remember { WidgetSettings.needsLightText(context) }
             Preview(opacity, dark = if (WidgetSettings.isSeeThrough(opacity)) lightText else isSystemInDarkTheme())
         }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(24.dp))
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp)
-        ) {
+        KairosCard(Modifier.verticalScroll(rememberScrollState())) {
             Row {
                 Text(
                     "Background opacity",
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
-                Text(
-                    "$opacity%",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                DotNumber("$opacity%", 32.sp)
             }
             Slider(
                 value = opacity.toFloat(),
@@ -160,9 +149,9 @@ private fun WidgetSettingsScreen(saved: Int, onCancel: () -> Unit, onSave: (Int)
                 modifier = Modifier.semantics { contentDescription = "Background opacity" }
             )
             Row(Modifier.align(Alignment.End)) {
-                TextButton(onClick = onCancel) { Text("Cancel") }
+                QuietButton("Cancel", onCancel)
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = { onSave(opacity) }) { Text("Save", fontWeight = FontWeight.Bold) }
+                Button(onClick = { onSave(opacity) }, shape = InnerShape) { Text("Save", fontWeight = FontWeight.Bold) }
             }
         }
     }

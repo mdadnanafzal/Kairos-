@@ -1,14 +1,11 @@
 package com.example.kairos
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -86,7 +83,6 @@ private fun MoreRow(title: String, detail: String, action: String, onClick: () -
 private val breakChoices = listOf(15, 20, 30, 45) // minutes
 
 /** Bottom panel for social apps. It stays open after a choice, because there are two of them. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun SocialSheet(
     breakMinutes: Int?,
@@ -97,53 +93,29 @@ private fun SocialSheet(
     onOpenNotificationSettings: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
+    KairosSheet(
+        "Social media", onDismiss,
+        subtitle = "For all apps in the Social category together. Tap an app on Today to change its category."
     ) {
-        Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp)
-        ) {
-            Text("Social media", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            Muted("For all apps in the Social category together. Tap an app on Today to change its category.", start = 0.dp)
-            if (!canNotify && (breakMinutes != null || limitMinutes != null)) {
-                Spacer(Modifier.height(12.dp))
+        if (!canNotify && (breakMinutes != null || limitMinutes != null)) {
+            KairosCard {
                 Text(
                     "Notifications are off, so Kairos can't tell you about either of these.",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
                 QuietButton("Open notification settings", onOpenNotificationSettings)
             }
-            SectionTitle("Break reminder")
-            Muted("After this long without a real break of 5 minutes")
-            Spacer(Modifier.height(8.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LimitChip("Off", selected = breakMinutes == null) { onSetBreak(null) }
-                breakChoices.forEach { minutes ->
-                    LimitChip(formatLimit(minutes), selected = breakMinutes == minutes) { onSetBreak(minutes) }
-                }
-            }
-            SectionTitle("Daily limit")
-            Muted("Kairos tells you once when you reach it. It doesn't block anything.")
-            Spacer(Modifier.height(8.dp))
-            LimitPicker(limitMinutes, onSetLimit)
         }
+        SectionTitle("Break reminder", "After this long without a real break of 5 minutes")
+        ChoiceTiles(
+            listOf(Choice("Off", breakMinutes == null) { onSetBreak(null) }) + breakChoices.map { minutes ->
+                Choice(formatLimit(minutes), breakMinutes == minutes) { onSetBreak(minutes) }
+            },
+            perRow = 5
+        )
+        SectionTitle("Daily limit", "Kairos tells you once when you reach it. It doesn't block anything.")
+        LimitPicker(limitMinutes, onSetLimit)
     }
-}
-
-@Composable
-private fun Muted(text: String, start: Dp = 4.dp) {
-    Text(
-        text,
-        modifier = Modifier.padding(start = start),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
 }

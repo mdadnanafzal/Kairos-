@@ -3,7 +3,6 @@ package com.example.kairos
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.TextAutoSize
@@ -18,12 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -100,7 +94,7 @@ fun dotDuration(text: String): AnnotatedString {
     val digit = SpanStyle(fontFamily = Doto, fontWeight = FontWeight.Black, letterSpacing = (-0.06).em)
     return buildAnnotatedString {
         text.forEach { c ->
-            if (c.isLetter()) withStyle(unit) { append(c) }
+            if (c.isLetter() || c == '%') withStyle(unit) { append(c) }
             else if (c == ' ') withStyle(SpanStyle(fontFamily = Geist, fontSize = 0.8.em)) { append(c) }
             else withStyle(digit) { append(c) }
         }
@@ -131,13 +125,16 @@ fun RowDivider(start: Dp = 20.dp) {
 
 /** Heading inside the panels that slide up. More space above than below, so it belongs to what follows. */
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        modifier = modifier.padding(start = 4.dp, top = 16.dp),
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold
-    )
+fun SectionTitle(text: String, detail: String? = null) {
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text,
+            modifier = Modifier.padding(start = 4.dp),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+        if (detail != null) WallText(detail)
+    }
 }
 
 /** "1h 52m" with smaller, softer letters, so the digits stand out. Small text needs a bigger [unitSize]. */
@@ -206,46 +203,6 @@ fun animatedFraction(target: Float, durationMs: Int = 900): Float {
         anim.animateTo(target, tween(durationMs, easing = FastOutSlowInEasing))
     }
     return anim.value
-}
-
-/** A big circular ring in our orange, with [content] (e.g. an icon) in the middle. */
-@Composable
-fun ProgressRing(
-    fraction: Float,
-    modifier: Modifier = Modifier,
-    size: Dp = 220.dp,
-    strokeWidth: Dp = 18.dp,
-    content: @Composable BoxScope.() -> Unit
-) {
-    val shown = animatedFraction(fraction.coerceIn(0f, 1f), durationMs = 1200)
-    val color = MaterialTheme.colorScheme.primary
-    val track = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f)
-    Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val stroke = strokeWidth.toPx()
-            val arcSize = Size(this.size.width - stroke, this.size.height - stroke)
-            val topLeft = Offset(stroke / 2, stroke / 2)
-            // Grey track (the full circle)
-            drawArc(track, 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
-            // The rounded end caps stick out past the arc by half the stroke width.
-            // capDeg is that overhang as an angle, so the caps don't overlap each other.
-            val radius = arcSize.width / 2
-            val capDeg = Math.toDegrees((stroke / 2 / radius).toDouble()).toFloat()
-            // Leave a small gap when (nearly) full so the two caps never touch
-            val sweep = minOf(360f * shown, 360f - 2 * capDeg - 2f)
-            if (shown > 0f) {
-                // Sweep gradients start at "3 o'clock", so turn the canvas a quarter
-                // to the left (minus the cap) so the ring starts at the top.
-                rotate(-90f - capDeg) {
-                    drawArc(
-                        color, capDeg, sweep, false, topLeft, arcSize,
-                        style = Stroke(stroke, cap = StrokeCap.Round)
-                    )
-                }
-            }
-        }
-        content()
-    }
 }
 
 /** "↓ 12m below avg" or "↑ 20m above limit", with our own arrow icon. */

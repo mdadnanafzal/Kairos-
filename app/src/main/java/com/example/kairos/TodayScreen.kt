@@ -360,27 +360,19 @@ fun PermissionPrompt(modifier: Modifier = Modifier, onGrant: () -> Unit) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(28.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.Center
     ) {
-        ProgressRing(fraction = 0.7f, size = 140.dp, strokeWidth = 14.dp) {}
-        Spacer(Modifier.height(32.dp))
-        Text(
-            "Take back your time",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "Kairos needs Usage Access to see how long you use each app. " +
-                "Everything stays on your phone.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = onWallColor,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(32.dp))
+        PageTitle("Take back your time")
+        Spacer(Modifier.height(20.dp))
+        KairosCard {
+            Text(
+                "Kairos needs Usage Access to see how long you use each app. " +
+                    "Everything stays on your phone.",
+                style = MaterialTheme.typography.bodyLarge
+            )
+        }
+        Spacer(Modifier.height(20.dp))
         KairosButton("Grant access", onGrant)
     }
 }

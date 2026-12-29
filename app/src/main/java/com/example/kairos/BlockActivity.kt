@@ -11,10 +11,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,7 +25,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import com.example.kairos.ui.theme.Doto
 import com.example.kairos.ui.theme.KairosTheme
 
 /**
@@ -109,11 +111,12 @@ private fun BlockActivity.BlockScreen(
     val name = info?.let { packageManager.getApplicationLabel(it).toString() } ?: app
 
     WallBackground {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
         Column(
             Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
-                .padding(28.dp),
+                .padding(horizontal = 16.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
@@ -123,35 +126,35 @@ private fun BlockActivity.BlockScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // A full ring around the app's icon: the day's time is used up
-                ProgressRing(fraction = 1f, size = 180.dp, strokeWidth = 14.dp) {
-                    if (info != null) {
-                        Image(
-                            packageManager.getApplicationIcon(info).toBitmap(192, 192).asImageBitmap(),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size(76.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                        )
-                    }
-                }
-                Spacer(Modifier.height(32.dp))
                 Text(
                     "Time's up for today",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineLarge.copy(fontFamily = Doto, fontWeight = FontWeight.Black),
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "You've used $name for ${formatLimit((usedMs / 60_000).toInt())} today. " +
-                        "Your limit is ${formatLimit(limitMinutes)}.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = onWallColor,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(24.dp))
+                KairosCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (info != null) {
+                            Image(
+                                packageManager.getApplicationIcon(info).toBitmap(192, 192).asImageBitmap(),
+                                contentDescription = null,
+                                modifier = Modifier.size(44.dp).clip(InnerShape),
+                                colorFilter = blackAndWhite
+                            )
+                            Spacer(Modifier.width(14.dp))
+                        }
+                        Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    DotNumber(formatLimit((usedMs / 60_000).toInt()), 76.sp)
+                    Text(
+                        "used today. Your limit is ${formatLimit(limitMinutes)}.",
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    SquareBar(1f, rows = 2, over = true)
+                }
+                Spacer(Modifier.height(16.dp))
                 Text(
                     if (extraTaken) "Your ${ExtraTime.MINUTES} extra minutes are used up too. It opens again after midnight."
                     else "It opens again after midnight.",
@@ -162,10 +165,9 @@ private fun BlockActivity.BlockScreen(
             }
             KairosButton("Go to home screen", onGoHome)
             if (!extraTaken) {
-                TextButton(onClick = onMoreTime, modifier = Modifier.fillMaxWidth()) {
-                    Text("${ExtraTime.MINUTES} more minutes (once a day)", color = MaterialTheme.colorScheme.onBackground)
-                }
+                WallTextButton("${ExtraTime.MINUTES} more minutes (once a day)", onMoreTime)
             }
+        }
         }
     }
 }

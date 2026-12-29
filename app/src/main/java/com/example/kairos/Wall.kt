@@ -47,14 +47,21 @@ import java.util.Random
 @Composable
 fun WallBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Image(
-            painterResource(if (isSystemInDarkTheme()) R.drawable.wall_night else R.drawable.wall_day),
-            contentDescription = null,
-            modifier = Modifier.matchParentSize(),
-            contentScale = ContentScale.Crop
-        )
+        WallPicture(Modifier.matchParentSize())
         content()
     }
+}
+
+/** The plaster itself, always at the same scale, so pages and panels look like one wall. */
+@Composable
+fun WallPicture(modifier: Modifier) {
+    Image(
+        painterResource(if (isSystemInDarkTheme()) R.drawable.wall_night else R.drawable.wall_day),
+        contentDescription = null,
+        modifier = modifier,
+        contentScale = ContentScale.Crop,
+        alignment = Alignment.TopCenter
+    )
 }
 
 /** For small text right on the wall, a bit softer than the titles. */
