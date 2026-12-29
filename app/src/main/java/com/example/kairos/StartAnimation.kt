@@ -16,7 +16,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
  */
 class StartAnimation(activity: ComponentActivity, isRestart: Boolean, isLoading: () -> Boolean) {
 
-    /** True once the icon is gone: time for the glow and the numbers to come in. */
+    /** True once the icon is gone: time for the numbers to come in. */
     var finished by mutableStateOf(isRestart) // after e.g. a rotation there's no icon
         private set
 

@@ -1,15 +1,23 @@
 package com.example.kairos.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-// ---- Kairos brand colors ----
+// ---- The app: matte black tiles on a plaster wall, one accent ----
+
+/** The only accent: what's selected, today, and the one orange tile. Use it sparingly. */
+val Orange = Color(0xFFF26B21)
+val Ink = Color(0xFF161615)        // text on orange
+val Chalk = Color(0xFFF4F3F1)      // text on tiles
+val ChalkMuted = Color(0xFFAEACA8)
+val WallDay = Color(0xFFF1F0ED)
+val InkOnWall = Color(0xFF141413)  // text on the white wall
+val WallNight = Color(0xFF1C1B1A)
+val TileDay = Color(0xFF161615)
+val TileNight = Color(0xFF2C2B29)  // lighter than the night wall, so tiles stand out
+
+// ---- The home screen widget still has the earlier colors ----
 val Violet = Color(0xFF8B7CF6)
 val VioletDeep = Color(0xFF6C5CE7)
-val Coral = Color(0xFFFF7A6B)
-val Teal = Color(0xFF3DD6C0)
 
 // Dark theme ("night sky")
 val NightBackground = Color(0xFF0D0E15)
@@ -25,22 +33,10 @@ val DaySurfaceHigh = Color(0xFFECECF4)
 val DayText = Color(0xFF151622)
 val DayTextMuted = Color(0xFF6A6D82)
 
-/**
- * Meaning colors: "good" (below your average) and "over" (above it).
- * Each mode has its own shade, checked for color-blind safety and contrast
- * against the card color (dark #161824, light #FFFFFF).
- * Always show them with an arrow or words too, never color alone.
- */
+/** Below usual ("good") and over a limit, each with a shade for light and dark mode. */
 object StatusColors {
     val GoodDark = Color(0xFF26B39E)
     val OverDark = Color(0xFFF26A5B)
     val GoodLight = Color(0xFF0E8F7E)
     val OverLight = Color(0xFFD9483A)
-
-    val good: Color @Composable get() = if (isSystemInDarkTheme()) GoodDark else GoodLight
-    val over: Color @Composable get() = if (isSystemInDarkTheme()) OverDark else OverLight
 }
-
-/** The Kairos signature gradient: violet into coral. Used for rings and bars. */
-val BrandGradient = listOf(Violet, Coral)
-fun brandBrush(): Brush = Brush.horizontalGradient(BrandGradient)

@@ -49,8 +49,6 @@ class StreakTest {
     fun texts() {
         assertEquals("3 days in a row", streakTitle(Streak(3, 5)))
         assertEquals("Your longest: 5 days, by the limit each day had", streakDetail(Streak(3, 5)))
-        assertEquals("Break reminder every 20m · no limit", socialSummary(20, null))
-        assertEquals("No break reminder · limit 1h a day", socialSummary(null, 60))
         assertEquals("You've spent 1h on social apps today. Your limit is 1h.", socialLimitText(60 * minute, 60).body)
     }
 }

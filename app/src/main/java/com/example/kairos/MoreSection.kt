@@ -10,43 +10,51 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-/** The end of the Today page: the settings for social media, and the widget if there's none yet. */
+/** The tile for social media: your break reminder. A tap opens its settings. */
 @Composable
-fun MoreSection(
+fun SocialTile(
     breakMinutes: Int?, // null = no break reminders
     socialLimit: Int?, // for all social apps together, in minutes; null = not set
     canNotify: Boolean, // false = Android doesn't show these notifications
-    canAddWidget: Boolean,
     onSetBreak: (Int?) -> Unit,
     onSetLimit: (Int?) -> Unit,
     onOpenNotificationSettings: () -> Unit,
-    onAddWidget: () -> Unit
+    modifier: Modifier = Modifier
 ) {
-    var editingSocial by remember { mutableStateOf(false) }
-    if (editingSocial) {
+    var editing by remember { mutableStateOf(false) }
+    if (editing) {
         SocialSheet(
             breakMinutes, socialLimit, canNotify, onSetBreak, onSetLimit, onOpenNotificationSettings,
-            onDismiss = { editingSocial = false }
+            onDismiss = { editing = false }
         )
     }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle("More")
-        Panel {
-            MoreRow("Social media", socialSummary(breakMinutes, socialLimit), "Change") { editingSocial = true }
-            if (canAddWidget) {
-                RowDivider()
-                MoreRow("Home screen widget", "Today's screen time at a glance", "Add", onAddWidget)
+    Panel(modifier) {
+        Column(Modifier.fillMaxSize().pressable { editing = true }.padding(18.dp)) {
+            TileTitle("Social media")
+            Spacer(Modifier.height(10.dp))
+            DotNumber(breakMinutes?.let { formatLimit(it) } ?: "–", 44.sp)
+            Text(
+                if (breakMinutes == null) "no break reminder" else "break reminder",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            if (socialLimit != null) {
+                Text(
+                    "limit ${formatLimit(socialLimit)} a day",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = quietColor
+                )
             }
         }
     }
 }
 
-/** "Break reminder every 20m · limit 1h a day" */
-fun socialSummary(breakMinutes: Int?, limitMinutes: Int?): String = listOf(
-    if (breakMinutes == null) "No break reminder" else "Break reminder every ${formatLimit(breakMinutes)}",
-    if (limitMinutes == null) "no limit" else "limit ${formatLimit(limitMinutes)} a day"
-).joinToString(" · ")
+/** The end of the Today page: offers the home screen widget while there's none. */
+@Composable
+fun WidgetOffer(onAddWidget: () -> Unit) {
+    Panel { MoreRow("Home screen widget", "Today's screen time at a glance", "Add", onAddWidget) }
+}
 
 /** One setting: its name and a short line on the left, what a tap does on the right. */
 @Composable
@@ -70,8 +78,7 @@ private fun MoreRow(title: String, detail: String, action: String, onClick: () -
         Text(
             action,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary
+            fontWeight = FontWeight.SemiBold
         )
     }
 }

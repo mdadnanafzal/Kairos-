@@ -4,16 +4,9 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.util.Log
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * The groups apps are sorted into. The ORDER matters: it's the order of the colored
- * segments in the category bar, chosen so neighbouring colors stay easy to tell
- * apart, also for color-blind people (checked with a palette validator).
- */
+/** The groups apps are sorted into. */
 enum class Category(val label: String) {
     SOCIAL("Social"),
     ENTERTAINMENT("Entertainment"),
@@ -23,21 +16,6 @@ enum class Category(val label: String) {
     SHOPPING("Shopping & Food"),
     OTHER("Other")
 }
-
-/** Each category's color, with its own shade for dark and light mode. */
-val Category.color: Color
-    @Composable get() {
-        val dark = isSystemInDarkTheme()
-        return when (this) {
-            Category.SOCIAL -> if (dark) Color(0xFFE24D8B) else Color(0xFFEE7FAC)        // magenta
-            Category.ENTERTAINMENT -> if (dark) Color(0xFF338CED) else Color(0xFF257DE0) // blue
-            Category.GAMES -> if (dark) Color(0xFFD28E05) else Color(0xFFF2A600)         // yellow
-            Category.COMMUNICATION -> if (dark) Color(0xFF9887EF) else Color(0xFF6A4CE2) // violet
-            Category.PRODUCTIVITY -> if (dark) Color(0xFF0AAC23) else Color(0xFF008A17)  // green
-            Category.SHOPPING -> if (dark) Color(0xFFB05CC4) else Color(0xFFA347C0)      // plum
-            Category.OTHER -> if (dark) Color(0xFF6B6E82) else Color(0xFFA3A6B5)         // gray
-        }
-    }
 
 /** Total time for one category. */
 data class CategoryUsage(val category: Category, val timeMs: Long)

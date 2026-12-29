@@ -29,6 +29,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import com.example.kairos.ui.theme.KairosTheme
 import kotlinx.coroutines.delay
+import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
 
@@ -116,7 +117,7 @@ fun KairosApp(
         )
     }
 
-    // The entrance after the start animation, from 0 to 1: the glow comes up and the number counts
+    // The entrance after the start animation, from 0 to 1: the big number counts up
     val entrance = remember { Animatable(if (start.finished) 1f else 0f) }
     LaunchedEffect(start.finished) {
         if (start.finished) entrance.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
@@ -127,13 +128,10 @@ fun KairosApp(
         start.finishAnyway()
     }
 
-    val warmth = if (state.loading || !state.hasAccess) NEUTRAL_WARMTH
-    else dayWarmth(state.todayApps.sumOf { it.timeMs }, state.dailyLimit, state.usualByNowMs)
-
-    AuroraBackground(warmth, brightness = { entrance.value }) {
+    WallBackground {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            containerColor = Color.Transparent, // the glow behind shows through
+            containerColor = Color.Transparent, // the wall behind shows through
             contentColor = MaterialTheme.colorScheme.onBackground,
             bottomBar = {
                 // No tabs until there's something to show
@@ -164,6 +162,8 @@ fun KairosApp(
                                 limits = state.limits,
                                 usualByNowMs = state.usualByNowMs,
                                 dailyLimit = state.dailyLimit,
+                                streak = state.streak,
+                                keptDays = daysWithinLimit(state.history, state.dailyLimit ?: 0, 7, LocalDate.now()),
                                 averageMs = weekAverageMs,
                                 onSetDailyLimit = setDailyLimit,
                                 onSetCategory = onSetCategory,
@@ -179,12 +179,11 @@ fun KairosApp(
                                 onSnoozeWatcherTip = onSnoozeWatcherTip,
                                 entrance = { entrance.value },
                                 onOpenNotificationSettings = openNotificationSettings,
-                                more = {
-                                    MoreSection(
+                                socialTile = { tileModifier ->
+                                    SocialTile(
                                         breakMinutes = state.socialBreakMinutes,
                                         socialLimit = state.socialLimit,
                                         canNotify = state.canNotifySocial,
-                                        canAddWidget = state.canAddWidget,
                                         onSetBreak = {
                                             onSetSocialBreak(it)
                                             askIfNeeded(it)
@@ -194,8 +193,11 @@ fun KairosApp(
                                             askIfNeeded(it)
                                         },
                                         onOpenNotificationSettings = openNotificationSettings,
-                                        onAddWidget = { KairosWidget.offer(context) }
+                                        modifier = tileModifier
                                     )
+                                },
+                                more = {
+                                    if (state.canAddWidget) WidgetOffer { KairosWidget.offer(context) }
                                 },
                                 modifier = modifier.then(tabModifier),
                                 bottomSpace = bottomSpace

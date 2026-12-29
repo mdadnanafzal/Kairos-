@@ -3,43 +3,37 @@ package com.example.kairos.ui.theme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-
-private val DarkColors = darkColorScheme(
-    primary = Violet,
-    onPrimary = NightBackground,
-    secondary = Coral,
-    tertiary = Teal,
-    background = NightBackground,
-    onBackground = NightText,
-    surface = NightBackground,
-    onSurface = NightText,
-    onSurfaceVariant = NightTextMuted,
-    surfaceContainer = NightSurface,       // cards
-    surfaceContainerHigh = NightSurfaceHigh, // bar tracks, chips
-    secondaryContainer = NightSurfaceHigh, // selected tab bubble
-    outlineVariant = NightSurfaceHigh
-)
-
-private val LightColors = lightColorScheme(
-    primary = VioletDeep,
-    secondary = Coral,
-    tertiary = Teal,
-    background = DayBackground,
-    onBackground = DayText,
-    surface = DayBackground,
-    onSurface = DayText,
-    onSurfaceVariant = DayTextMuted,
-    surfaceContainer = DaySurface,
-    surfaceContainerHigh = DaySurfaceHigh,
-    secondaryContainer = DaySurfaceHigh,
-    outlineVariant = DaySurfaceHigh
-)
+import androidx.compose.ui.graphics.Color
 
 /**
- * The Kairos look: our own colors and font, so the app looks the same on every phone
- * (we no longer take colors from the wallpaper). Follows the phone's dark/light mode.
+ * Tiles are dark by day and by night, so everything ON a tile (surface...) is light text on dark
+ * in both. Only the wall (background) and the text on it (onBackground) switch.
+ */
+private fun colors(wall: Color, onWall: Color, tile: Color, tileHigh: Color) = darkColorScheme(
+    primary = Orange,
+    onPrimary = Ink,
+    secondary = Orange,
+    tertiary = Orange,
+    background = wall,
+    onBackground = onWall,
+    surface = tile,
+    onSurface = Chalk,
+    onSurfaceVariant = ChalkMuted,
+    surfaceContainer = tile,           // tiles and panels
+    surfaceContainerHigh = tileHigh,   // bar tracks, chips
+    secondaryContainer = tileHigh,
+    onSecondaryContainer = Chalk,
+    outline = ChalkMuted,
+    outlineVariant = tileHigh
+)
+
+private val DayColors = colors(WallDay, InkOnWall, TileDay, Color(0xFF2B2A28))
+private val NightColors = colors(WallNight, Chalk, TileNight, Color(0xFF403E3B))
+
+/**
+ * The Kairos look: our own colors and fonts, so the app looks the same on every phone
+ * (we don't take colors from the wallpaper). Follows the phone's dark/light mode.
  */
 @Composable
 fun KairosTheme(
@@ -47,7 +41,7 @@ fun KairosTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = if (darkTheme) NightColors else DayColors,
         typography = Typography,
         content = content
     )

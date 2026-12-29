@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.lifecycleScope
-import com.example.kairos.ui.theme.KairosTheme
+import com.example.kairos.ui.theme.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -130,9 +130,7 @@ private fun WidgetSettingsScreen(saved: Int, onCancel: () -> Unit, onSave: (Int)
             // Same rule as WidgetColors: a see-through widget follows the wallpaper
             val context = LocalContext.current
             val lightText = remember { WidgetSettings.needsLightText(context) }
-            KairosTheme(if (WidgetSettings.isSeeThrough(opacity)) lightText else isSystemInDarkTheme()) {
-                Preview(opacity)
-            }
+            Preview(opacity, dark = if (WidgetSettings.isSeeThrough(opacity)) lightText else isSystemInDarkTheme())
         }
         Column(
             Modifier
@@ -172,23 +170,23 @@ private fun WidgetSettingsScreen(saved: Int, onCancel: () -> Unit, onSave: (Int)
 
 /** A drawing of the widget with example numbers, in the same colors as the real one. */
 @Composable
-private fun Preview(opacity: Int) {
-    val colors = MaterialTheme.colorScheme
-    val muted = if (WidgetSettings.isSeeThrough(opacity)) colors.onSurface else colors.onSurfaceVariant
+private fun Preview(opacity: Int, dark: Boolean) {
+    val text = if (dark) NightText else DayText
+    val muted = if (WidgetSettings.isSeeThrough(opacity)) text else if (dark) NightTextMuted else DayTextMuted
     Column(
         Modifier
             .fillMaxWidth()
-            .background(colors.surfaceContainer.copy(alpha = opacity / 100f), RoundedCornerShape(24.dp))
+            .background((if (dark) NightSurface else DaySurface).copy(alpha = opacity / 100f), RoundedCornerShape(24.dp))
             .padding(16.dp)
     ) {
         Text("Today", color = muted, fontSize = 12.sp)
-        Text("2h 10m", color = colors.onSurface, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("2h 10m", color = text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         LinearProgressIndicator(
             progress = { 0.65f },
             modifier = Modifier.fillMaxWidth().height(6.dp),
-            color = colors.primary,
-            trackColor = colors.surfaceContainerHigh,
+            color = if (dark) Violet else VioletDeep,
+            trackColor = if (dark) NightSurfaceHigh else DaySurfaceHigh,
             gapSize = 0.dp,
             drawStopIndicator = {}
         )

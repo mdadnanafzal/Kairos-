@@ -10,21 +10,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import com.example.kairos.ui.theme.StatusColors
-import com.example.kairos.ui.theme.Violet
+import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 
 /** One bar in the chart. [totalMs] is null when we have no data for that day. */
 data class ChartDay(val date: LocalDate, val totalMs: Long?, val isToday: Boolean)
@@ -43,11 +39,10 @@ fun lastDays(history: List<DaySummary>, todayTotalMs: Long, count: Int): List<Ch
 }
 
 /**
- * A bar chart of daily screen time (works for a week or a month).
+ * A bar chart of daily screen time (works for a week or a month), built from small squares.
  * Tap a bar to see its numbers in the readout at the top.
  * The dashed line is the [yardstick]: your daily limit, or your average without one.
- * Bar colors: below it = good (teal), above = over (coral), today = violet (today isn't
- * finished, so it's not judged yet).
+ * White = up to it, checkered = above it, orange = today.
  */
 @Composable
 fun UsageBarChart(days: List<ChartDay>, yardstick: Yardstick, modifier: Modifier = Modifier) {
@@ -56,40 +51,30 @@ fun UsageBarChart(days: List<ChartDay>, yardstick: Yardstick, modifier: Modifier
     val sel = days[selected.coerceIn(0, days.lastIndex)]
     val manyDays = days.size > 7
 
-    val good = StatusColors.good
-    val over = StatusColors.over
     val tick = rememberTick()
+    val accent = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val strong = MaterialTheme.colorScheme.onSurface
-    val cardColor = MaterialTheme.colorScheme.surfaceContainer
-    val smallLabel = MaterialTheme.typography.labelSmall.copy(color = muted)
     val dayLabel = MaterialTheme.typography.labelMedium
     val textMeasurer = rememberTextMeasurer()
 
-    // Top of the chart: a bit above the tallest bar or the dashed line
-    val maxValue = maxOf(days.maxOf { it.totalMs ?: 0L }, yardstick.ms, 1L) * 1.15f
+    val maxValue = maxOf(days.maxOf { it.totalMs ?: 0L }, yardstick.ms, 1L)
     // Bars grow up from the bottom when the chart appears
     val grow = animatedFraction(1f, durationMs = 800)
 
-    KairosCard(modifier.fillMaxWidth()) {
+    KairosCard(modifier) {
         // ---- Readout for the selected bar (this is the chart's "tooltip") ----
-        Text(
+        TileTitle(
             if (sel.isToday) "Today so far"
-            else sel.date.format(DateTimeFormatter.ofPattern("EEEE, d MMM")),
-            style = MaterialTheme.typography.bodyMedium,
-            color = muted
+            else sel.date.format(DateTimeFormatter.ofPattern("EEEE, d MMM"))
         )
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                if (sel.totalMs != null) styledDuration(formatDuration(sel.totalMs), unitSize = 0.68f) else AnnotatedString("No data"),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.width(12.dp))
-            // Only finished days get an above/below verdict
-            if (sel.totalMs != null && !sel.isToday && yardstick.ms > 0) {
-                ComparisonText(sel.totalMs, yardstick, Modifier.padding(bottom = 6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                if (sel.totalMs != null) DotNumber(formatDuration(sel.totalMs), 48.sp)
+                else Text("No data", style = MaterialTheme.typography.headlineLarge)
             }
+            // Only finished days get an above/below verdict
+            if (sel.totalMs != null && !sel.isToday && yardstick.ms > 0) ComparisonText(sel.totalMs, yardstick)
         }
         Spacer(Modifier.height(16.dp))
 
@@ -101,63 +86,51 @@ fun UsageBarChart(days: List<ChartDay>, yardstick: Yardstick, modifier: Modifier
                 // Tapping anywhere in a day's column selects it (bigger target than the bar)
                 .pointerInput(days.size) {
                     detectTapGestures { pos ->
-                        val slot = (pos.x / (size.width / days.size)).toInt()
+                        val slot = (pos.x / (size.width.toFloat() / days.size)).toInt()
                         val tapped = slot.coerceIn(0, days.lastIndex)
                         if (tapped != selected) tick()
                         selected = tapped
                     }
                 }
         ) {
-            val labelArea = 28.dp.toPx()
-            val chartHeight = size.height - labelArea
+            val chartHeight = size.height - 28.dp.toPx() // the labels go below
             val slotWidth = size.width / days.size
-            val barWidth = minOf(slotWidth * (if (manyDays) 0.6f else 0.45f), 28.dp.toPx())
-            val radius = minOf(7.dp.toPx(), barWidth / 2)
+            // A week: bars five squares wide. A month: two small ones, or checkered can't be seen
+            val barColumns = if (manyDays) 2 else 5
+            val step = slotWidth * (if (manyDays) 0.74f else 0.8f) / barColumns
+            val barWidth = step * (barColumns - 1 + SQUARE_FILL)
+            val maxRows = (chartHeight / step).toInt()
+            val limitRows = (yardstick.ms.toFloat() / maxValue * maxRows).roundToInt().coerceIn(1, maxRows - 1)
 
             // Soft light behind the selected column
             drawRoundRect(
-                color = strong.copy(alpha = 0.07f),
-                topLeft = Offset(slotWidth * selected + slotWidth * 0.1f, 0f),
-                size = Size(slotWidth * 0.8f, size.height),
-                cornerRadius = CornerRadius(minOf(14.dp.toPx(), slotWidth * 0.4f))
+                color = strong.copy(alpha = 0.09f),
+                topLeft = Offset(slotWidth * selected, 0f),
+                size = Size(slotWidth, size.height),
+                cornerRadius = CornerRadius(minOf(8.dp.toPx(), slotWidth * 0.3f))
             )
 
             days.forEachIndexed { i, day ->
                 val centerX = slotWidth * i + slotWidth / 2
+                val left = centerX - barWidth / 2
                 val value = day.totalMs
                 if (value == null || value == 0L) {
                     // No data: a small dash on the baseline
                     drawLine(
-                        muted.copy(alpha = 0.5f),
-                        Offset(centerX - barWidth / 3, chartHeight - 1.dp.toPx()),
-                        Offset(centerX + barWidth / 3, chartHeight - 1.dp.toPx()),
+                        muted.copy(alpha = 0.6f),
+                        Offset(centerX - barWidth / 3, chartHeight - step / 2),
+                        Offset(centerX + barWidth / 3, chartHeight - step / 2),
                         strokeWidth = 2.dp.toPx()
                     )
                 } else {
-                    val barHeight = (value / maxValue) * chartHeight * grow
-                    val color = when {
-                        day.isToday -> Violet
-                        yardstick.ms > 0 && yardstick.isAbove(value) -> over
-                        else -> good
+                    val rows = if (yardstick.ms > 0) rowsFor(value, yardstick, limitRows)
+                    else (value.toFloat() / maxValue * maxRows).roundToInt().coerceAtLeast(1)
+                    val above = yardstick.ms > 0 && yardstick.isAbove(value)
+                    val color = if (day.isToday) accent else strong
+                    for (y in 0 until (rows.coerceAtMost(maxRows) * grow).roundToInt()) for (x in 0 until barColumns) {
+                        // Row 0 stands on the baseline, the next ones go up from there
+                        if (!above || isCheckered(x, y)) square(color, x, -y - 1, step, Offset(left, chartHeight))
                     }
-                    // Rounded on all corners, like the rest of the app
-                    val path = Path().apply {
-                        addRoundRect(
-                            RoundRect(
-                                rect = Rect(
-                                    left = centerX - barWidth / 2,
-                                    top = chartHeight - barHeight,
-                                    right = centerX + barWidth / 2,
-                                    bottom = chartHeight - 2.dp.toPx()
-                                ),
-                                topLeft = CornerRadius(radius),
-                                topRight = CornerRadius(radius),
-                                bottomLeft = CornerRadius(radius),
-                                bottomRight = CornerRadius(radius)
-                            )
-                        )
-                    }
-                    drawPath(path, color)
                 }
 
                 // Day label: every day in week view; every 7th day (counting back
@@ -182,28 +155,25 @@ fun UsageBarChart(days: List<ChartDay>, yardstick: Yardstick, modifier: Modifier
                 }
             }
 
-            // Dashed line at the limit or average, labelled on the right
+            // Dashed line at the limit or average, right between two rows of squares
             if (yardstick.ms > 0) {
-                val y = chartHeight - (yardstick.ms / maxValue) * chartHeight
+                val y = chartHeight - limitRows * step - step * (1 - SQUARE_FILL) / 2
                 drawLine(
-                    muted.copy(alpha = 0.7f),
-                    Offset(0f, y),
-                    Offset(size.width, y),
-                    strokeWidth = 1.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx()))
+                    strong, Offset(0f, y), Offset(size.width, y),
+                    strokeWidth = 1.5.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
                 )
-                val label = textMeasurer.measure("${yardstick.name} ${formatLimit((yardstick.ms / 60_000).toInt())}", smallLabel)
-                val pad = 4.dp.toPx()
-                val labelAt = Offset(size.width - label.size.width - pad, y - label.size.height - 4.dp.toPx())
-                // Card color behind the label, so it stays readable on top of a bar
-                drawRoundRect(
-                    cardColor,
-                    topLeft = Offset(labelAt.x - pad, labelAt.y),
-                    size = Size(label.size.width + 2 * pad, label.size.height.toFloat()),
-                    cornerRadius = CornerRadius(pad)
-                )
-                drawText(label, topLeft = labelAt)
             }
+        }
+        if (yardstick.ms > 0) {
+            Spacer(Modifier.height(12.dp))
+            val time = formatLimit((yardstick.ms / 60_000).toInt())
+            Text(
+                (if (yardstick.name == "limit") "Dashed line: your $time limit." else "Dashed line: your average, $time.") +
+                    " Checkered: above it.",
+                style = MaterialTheme.typography.bodySmall,
+                color = muted
+            )
         }
     }
 }

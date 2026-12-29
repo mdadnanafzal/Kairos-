@@ -108,7 +108,7 @@ private fun BlockActivity.BlockScreen(
     }
     val name = info?.let { packageManager.getApplicationLabel(it).toString() } ?: app
 
-    AuroraBackground(warmth = 1f) {
+    WallBackground {
         Column(
             Modifier
                 .fillMaxSize()
@@ -148,7 +148,7 @@ private fun BlockActivity.BlockScreen(
                     "You've used $name for ${formatLimit((usedMs / 60_000).toInt())} today. " +
                         "Your limit is ${formatLimit(limitMinutes)}.",
                     style = MaterialTheme.typography.bodyLarge,
-                    color = onGlowColor,
+                    color = onWallColor,
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(8.dp))
@@ -156,14 +156,14 @@ private fun BlockActivity.BlockScreen(
                     if (extraTaken) "Your ${ExtraTime.MINUTES} extra minutes are used up too. It opens again after midnight."
                     else "It opens again after midnight.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = onGlowColor,
+                    color = onWallColor,
                     textAlign = TextAlign.Center
                 )
             }
             KairosButton("Go to home screen", onGoHome)
             if (!extraTaken) {
                 TextButton(onClick = onMoreTime, modifier = Modifier.fillMaxWidth()) {
-                    Text("${ExtraTime.MINUTES} more minutes (once a day)")
+                    Text("${ExtraTime.MINUTES} more minutes (once a day)", color = MaterialTheme.colorScheme.onBackground)
                 }
             }
         }

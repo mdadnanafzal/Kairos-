@@ -6,7 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -20,9 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -32,33 +30,91 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
-import com.example.kairos.ui.theme.Coral
-import com.example.kairos.ui.theme.StatusColors
-import com.example.kairos.ui.theme.Violet
+import androidx.compose.ui.unit.sp
+import com.example.kairos.ui.theme.Doto
+import com.example.kairos.ui.theme.Geist
 
-/** A glass panel without inner padding, for lists: put rows in it with [RowDivider] between them. */
+/** A tile without inner padding, for lists: put rows in it with [RowDivider] between them. */
 @Composable
-fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun Panel(modifier: Modifier = Modifier, orange: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = glassColor,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = glassBorder
+        shape = TileShape,
+        color = if (orange) colors.primary else colors.surfaceContainer,
+        contentColor = if (orange) colors.onPrimary else colors.onSurface,
+        shadowElevation = 5.dp // the soft shadow on the wall
     ) {
-        Column(content = content)
+        Column(Modifier.matte(), content = content)
     }
 }
 
-/** A glass panel for text and charts, with the same space on every side. */
+/** A tile for text and charts, with the same space on every side. At most one per page is [orange]. */
 @Composable
-fun KairosCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Panel(modifier) { Column(Modifier.padding(20.dp), content = content) }
+fun KairosCard(
+    modifier: Modifier = Modifier,
+    orange: Boolean = false,
+    padding: Dp = 20.dp,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Panel(modifier, orange) { Column(Modifier.padding(padding), content = content) }
+}
+
+/** Softer text on a tile. On the orange tile it stays black, because grey is hard to read there. */
+val quietColor: Color
+    @Composable get() = if (LocalContentColor.current == MaterialTheme.colorScheme.onPrimary) LocalContentColor.current
+    else MaterialTheme.colorScheme.onSurfaceVariant
+
+/** The small heading inside a tile. */
+@Composable
+fun TileTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = quietColor)
+}
+
+/** A short action in the corner of a tile. Easy to hit, without making the tile higher. */
+@Composable
+fun TileLink(text: String, onClick: () -> Unit) {
+    Text(
+        text,
+        modifier = Modifier.clip(InnerShape).pressable(onClick).padding(start = 10.dp, top = 8.dp, bottom = 8.dp),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold
+    )
+}
+
+/** The big title of a page, in dots. */
+@Composable
+fun PageTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.headlineLarge.copy(fontFamily = Doto, fontWeight = FontWeight.Black))
+}
+
+/** "1h 52m" with the digits in dots and small, softer letters. */
+@Composable
+fun dotDuration(text: String): AnnotatedString {
+    val unit = SpanStyle(fontFamily = Geist, fontSize = 0.44.em, fontWeight = FontWeight.Medium, color = quietColor)
+    val digit = SpanStyle(fontFamily = Doto, fontWeight = FontWeight.Black, letterSpacing = (-0.06).em)
+    return buildAnnotatedString {
+        text.forEach { c ->
+            if (c.isLetter()) withStyle(unit) { append(c) }
+            else if (c == ' ') withStyle(SpanStyle(fontFamily = Geist, fontSize = 0.8.em)) { append(c) }
+            else withStyle(digit) { append(c) }
+        }
+    }
+}
+
+/** A big number or time in dots. */
+@Composable
+fun DotNumber(text: String, size: TextUnit, modifier: Modifier = Modifier) {
+    Text(
+        dotDuration(text), modifier, maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = size), // smaller if it doesn't fit
+        style = MaterialTheme.typography.headlineMedium.copy(fontSize = size, lineHeight = 1.15.em)
+    )
 }
 
 /** The thin line between two rows of a [Panel]. [start] leaves out e.g. the icons. */
@@ -73,7 +129,7 @@ fun RowDivider(start: Dp = 20.dp) {
     )
 }
 
-/** Heading above a section. More space above than below, so it belongs to what follows. */
+/** Heading inside the panels that slide up. More space above than below, so it belongs to what follows. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
@@ -110,58 +166,29 @@ fun DurationText(ms: Long, style: TextStyle, modifier: Modifier = Modifier) {
 
 /** Draws the arrow of a comparison or limit text as one of our icons. The words next to it say the same. */
 @Composable
-fun StatusIcon(arrow: String, color: Color, size: Dp = 14.dp) {
+fun StatusIcon(arrow: String, size: Dp = 14.dp) {
     val icon = when (arrow) {
         "↑" -> R.drawable.ic_arrow_up
         "↓" -> R.drawable.ic_arrow_down
         "!" -> R.drawable.ic_alert
         else -> R.drawable.ic_equal
     }
-    Icon(painterResource(icon), contentDescription = null, Modifier.size(size), tint = color)
+    Icon(painterResource(icon), contentDescription = null, Modifier.size(size), tint = LocalContentColor.current)
 }
 
-/** One number of a [StatsPanel]. */
+/** One small tile of a [StatsRow]. */
 class Stat(val value: String, val label: String, val detail: String? = null)
 
-/** A few numbers side by side in one panel. */
+/** A few numbers side by side, each on its own tile. */
 @Composable
-fun StatsPanel(stats: List<Stat>) {
-    Panel {
-        Row(Modifier.padding(vertical = 18.dp).height(IntrinsicSize.Min)) {
-            stats.forEachIndexed { i, stat ->
-                if (i > 0) {
-                    Box(
-                        Modifier
-                            .width(1.dp)
-                            .fillMaxHeight()
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
-                    )
-                }
-                Column(
-                    Modifier.weight(1f).padding(horizontal = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        styledDuration(stat.value, unitSize = 0.72f),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        stat.label,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                    if (stat.detail != null) {
-                        Text(
-                            stat.detail,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
-                    }
+fun StatsRow(stats: List<Stat>, numberSize: TextUnit = 32.sp) {
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        stats.forEach { stat ->
+            KairosCard(Modifier.weight(1f).fillMaxHeight(), padding = 16.dp) {
+                DotNumber(stat.value, numberSize)
+                Text(stat.label, style = MaterialTheme.typography.bodySmall, color = quietColor)
+                if (stat.detail != null) {
+                    Text(stat.detail, style = MaterialTheme.typography.bodySmall, color = quietColor)
                 }
             }
         }
@@ -181,49 +208,18 @@ fun animatedFraction(target: Float, durationMs: Int = 900): Float {
     return anim.value
 }
 
-/** A thin horizontal bar filled [fraction] (0..1) of the way, in the Kairos gradient unless [brush] says otherwise.
- * Use the gradient sparingly: it should stay special. */
-@Composable
-fun GradientBar(
-    fraction: Float,
-    modifier: Modifier = Modifier,
-    brush: Brush = Brush.horizontalGradient(listOf(Violet, Coral)),
-    height: Dp = 6.dp
-) {
-    val shown = animatedFraction(fraction.coerceIn(0f, 1f))
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(height)
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-    ) {
-        // Always show a tiny dot, even for apps used only a few seconds
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(maxOf(shown, 0.02f))
-                .clip(RoundedCornerShape(50))
-                .background(brush)
-        )
-    }
-}
-
-/**
- * A big circular progress ring with a violet-to-coral gradient, with [content]
- * (e.g. the total time) drawn in the middle. With a [color] the ring is that color instead.
- */
+/** A big circular ring in our orange, with [content] (e.g. an icon) in the middle. */
 @Composable
 fun ProgressRing(
     fraction: Float,
     modifier: Modifier = Modifier,
     size: Dp = 220.dp,
     strokeWidth: Dp = 18.dp,
-    color: Color? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shown = animatedFraction(fraction.coerceIn(0f, 1f), durationMs = 1200)
-    val track = MaterialTheme.colorScheme.surfaceContainerHigh
+    val color = MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f)
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = strokeWidth.toPx()
@@ -241,13 +237,8 @@ fun ProgressRing(
                 // Sweep gradients start at "3 o'clock", so turn the canvas a quarter
                 // to the left (minus the cap) so the ring starts at the top.
                 rotate(-90f - capDeg) {
-                    val brush = if (color != null) SolidColor(color) else Brush.sweepGradient(
-                        0f to Violet,
-                        ((sweep + 2 * capDeg) / 360f).coerceIn(0.01f, 1f) to Coral,
-                        1f to Coral
-                    )
                     drawArc(
-                        brush, capDeg, sweep, false, topLeft, arcSize,
+                        color, capDeg, sweep, false, topLeft, arcSize,
                         style = Stroke(stroke, cap = StrokeCap.Round)
                     )
                 }
@@ -257,41 +248,19 @@ fun ProgressRing(
     }
 }
 
-/**
- * A small rounded label, e.g. "↓ 25m less than usual by now". The arrow carries the color;
- * the words stay in normal text color so they're easy to read for everyone.
- */
-@Composable
-fun Pill(arrow: String?, text: String, color: Color, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(glassColor) // keeps the words readable on the glowing background
-            .background(color.copy(alpha = 0.18f))
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (arrow != null) {
-            StatusIcon(arrow, color, 16.dp)
-            Spacer(Modifier.width(6.dp))
-        }
-        Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-/** "↓ 12m below avg" or "↑ 20m above limit", with only the arrow colored. */
+/** "↓ 12m below avg" or "↑ 20m above limit", with our own arrow icon. */
 @Composable
 fun ComparisonText(totalMs: Long, yardstick: Yardstick, modifier: Modifier = Modifier) {
     val diff = yardstick.minutesAbove(totalMs)
     val below = diff <= 0
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        StatusIcon(if (below) "↓" else "↑", if (below) StatusColors.good else StatusColors.over)
+        StatusIcon(if (below) "↓" else "↑")
         Spacer(Modifier.width(4.dp))
         Text(
             if (diff == 0) "exactly your ${yardstick.name}"
             else "${formatLimit(kotlin.math.abs(diff))} ${if (below) "below" else "above"} ${yardstick.name}",
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = quietColor
         )
     }
 }
